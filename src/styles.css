@@ -179,7 +179,8 @@ html.no-scroll body {
   position: fixed;
   inset: 0;
   height: 100dvh;
-  padding: 6px 8px 8px;
+  padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom))
+    max(4px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -191,7 +192,7 @@ html.no-scroll body {
 .learner-bar {
   flex: none;
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
   font-size: 14px;
   min-height: 34px;
@@ -216,35 +217,46 @@ html.no-scroll body {
   font-weight: 600;
   animation: blink 1.2s steps(2, start) infinite;
 }
-/* landscape: controls move to a slim side column so the device gets the full screen height */
-@media (min-aspect-ratio: 3/2) {
-  .learner {
-    flex-direction: row;
-    padding: 6px;
-  }
-  .learner-bar {
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: flex-start;
-    width: 104px;
-    min-height: 0;
-    gap: 6px;
-    font-size: 12px;
-    overflow-y: auto;
-  }
-  .learner-bar button {
-    padding: 8px 6px;
-    font-size: 12px;
-  }
-  .lb-room {
-    flex: none;
-    white-space: normal;
-    line-height: 1.3;
-  }
-  .lb-hint {
-    font-size: 11px;
-    line-height: 1.3;
-  }
+/* The controls sit in whichever strip the device leaves free (chosen in UserPage.pickDock). */
+.learner.dock-side {
+  flex-direction: row;
+}
+.learner.dock-side .learner-bar {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  width: 98px;
+  min-height: 0;
+  gap: 6px;
+  font-size: 12px;
+  overflow-y: auto;
+}
+.learner.dock-side .learner-bar button {
+  padding: 8px 6px;
+  font-size: 12px;
+}
+.learner.dock-side .lb-room {
+  flex: none;
+  white-space: normal;
+  line-height: 1.3;
+}
+.learner.dock-side .lb-hint {
+  font-size: 11px;
+  line-height: 1.3;
+}
+.lb-rotate {
+  flex: none;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 4px 0;
+}
+.learner.dock-top .learner-bar {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.learner.dock-top .learner-bar button {
+  flex: none;
 }
 .pads-btn {
   background: #3a2a10;

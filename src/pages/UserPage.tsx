@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { SyncBackend } from '../sync';
 import { useDevice } from '../device/useDevice';
-import { XSeriesSkin, XS_W, XS_H } from '../skins/XSeriesSkin';
+import { XSeriesSkin, XS_W, XS_H, XS_TOP } from '../skins/XSeriesSkin';
 import { LP15Skin, LP_W, LP_H } from '../skins/LP15Skin';
 import { FitToScreen } from '../skins/FitToScreen';
 import { navigate } from '../nav';
+import { pickDock } from '../skins/dock';
 
 const NAME_KEY = 'paramonitor:name';
 
@@ -38,6 +39,51 @@ export function UserPage({ backend, code }: { backend: SyncBackend; code: string
   return <Device backend={backend} code={code} name={name} />;
 }
 
+function useWindowSize() {
+  const read = () => ({ w: window.innerWidth, h: window.innerHeight });
+  const [size, setSize] = useState(read);
+  useEffect(() => {
+    const on = () => setSize(read());
+    window.addEventListener('resize', on);
+    window.visualViewport?.addEventListener('resize', on);
+    return () => {
+      window.removeEventListener('resize', on);
+      window.visualViewport?.removeEventListener('resize', on);
+    };
+  }, []);
+  return size;
+}
+
+type FsDoc = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
+
+/** Full screen hides the browser's address bar and tabs, which matters most on phones. */
+function useFullscreen() {
+  const d = document as FsDoc;
+  const supported = !!(d.fullscreenEnabled || d.webkitFullscreenEnabled);
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    const on = () => setActive(!!(d.fullscreenElement || d.webkitFullscreenElement));
+    document.addEventListener('fullscreenchange', on);
+    document.addEventListener('webkitfullscreenchange', on);
+    return () => {
+      document.removeEventListener('fullscreenchange', on);
+      document.removeEventListener('webkitfullscreenchange', on);
+    };
+  }, [d]);
+  const toggle = () => {
+    if (d.fullscreenElement || d.webkitFullscreenElement) {
+      if (d.exitFullscreen) void d.exitFullscreen();
+      else d.webkitExitFullscreen?.();
+      return;
+    }
+    const el = document.documentElement as FsEl;
+    if (el.requestFullscreen) void el.requestFullscreen().catch(() => {});
+    else el.webkitRequestFullscreen?.();
+  };
+  return { supported, active, toggle };
+}
+
 /** Lock the page so the device fills the window and nothing scrolls or bounces. */
 function useNoScroll() {
   useEffect(() => {
@@ -48,6 +94,8 @@ function useNoScroll() {
 
 function Device({ backend, code, name }: { backend: SyncBackend; code: string; name: string }) {
   const view = useDevice(backend, code, name);
+  const win = useWindowSize();
+  const fs = useFullscreen();
   useNoScroll();
 
   if (view.roomMissing)
@@ -60,8 +108,13 @@ function Device({ backend, code, name }: { backend: SyncBackend; code: string; n
 
   const lp = view.scenario!.skin === 'lp15';
   const on = view.power === 'on';
+  const devW = lp ? LP_W : XS_W;
+  const devH = lp ? LP_H : XS_H - XS_TOP;
+  const dock = pickDock(win.w, win.h, devW, devH);
+  // Portrait phone: the monitor is limited by width, so it would be much bigger sideways.
+  const suggestRotate = win.h > win.w && win.w < 700;
   return (
-    <div className="learner" onPointerDown={() => view.actions.unlockAudio()}>
+    <div className={`learner dock-${dock}`} onPointerDown={() => view.actions.unlockAudio()}>
       <div className="learner-bar">
         <span className="lb-room">
           Room <b>{code}</b> · {name}
@@ -74,6 +127,7 @@ function Device({ backend, code, name }: { backend: SyncBackend; code: string; n
           {view.device.mode === 'aed' ? 'AED mode' : 'Manual mode'}
         </button>
         <button onClick={view.actions.toggleMute}>{view.muted ? 'Unmute' : 'Mute'}</button>
+        {fs.supported && <button onClick={fs.toggle}>{fs.active ? 'Exit full screen' : 'Full screen'}</button>}
         <button className="ghost" onClick={() => navigate('/')}>
           Leave
         </button>
@@ -83,10 +137,11 @@ function Device({ backend, code, name }: { backend: SyncBackend; code: string; n
           <LP15Skin view={view} />
         </FitToScreen>
       ) : (
-        <FitToScreen width={XS_W} height={XS_H}>
+        <FitToScreen width={XS_W} height={XS_H - XS_TOP} offsetY={XS_TOP}>
           <XSeriesSkin view={view} />
         </FitToScreen>
       )}
+      {suggestRotate && <div className="lb-rotate">⟳ Turn your phone sideways for a bigger monitor</div>}
     </div>
   );
 }
