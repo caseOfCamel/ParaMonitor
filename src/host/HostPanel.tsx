@@ -279,6 +279,25 @@ export function HostPanel({ backend, code }: Props) {
             </div>
           </section>
 
+          <Collapsible title="Scenario presets" defaultOpen={window.innerWidth >= 700} summary={<span className="muted">{BUILT_IN_PRESETS.length + userPresets.length} saved</span>}>
+            <div className="presets">
+              {[...BUILT_IN_PRESETS, ...userPresets].map((p) => (
+                <div key={p.id} className="preset">
+                  <button onClick={() => loadPreset(p)} title={p.note}>
+                    <span className="preset-name">{p.name}</span>
+                    <span className="preset-vitals">{presetSummary(p)}</span>
+                  </button>
+                  {!p.builtIn && (
+                    <button className="ghost" title="Delete preset" onClick={() => deletePreset(p.id)}>
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <button onClick={savePreset}>Save current as preset</button>
+          </Collapsible>
+
           <Collapsible
             title="Rhythm"
             summary={
@@ -479,24 +498,6 @@ export function HostPanel({ backend, code }: Props) {
             </ol>
           </Collapsible>
 
-          <Collapsible title="Scenario presets" summary={<span className="muted">{BUILT_IN_PRESETS.length + userPresets.length} saved</span>}>
-            <div className="presets">
-              {[...BUILT_IN_PRESETS, ...userPresets].map((p) => (
-                <div key={p.id} className="preset">
-                  <button onClick={() => loadPreset(p)} title={p.note}>
-                    <span className="preset-name">{p.name}</span>
-                    <span className="preset-vitals">{presetSummary(p)}</span>
-                  </button>
-                  {!p.builtIn && (
-                    <button className="ghost" title="Delete preset" onClick={() => deletePreset(p.id)}>
-                      ✕
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-            <button onClick={savePreset}>Save current as preset</button>
-          </Collapsible>
 
           <Collapsible title="Monitor & alarm settings" summary={<span className="muted">alarms {scenario.alarmsEnabled ? 'on' : 'off'}</span>}>
             <div className="row">

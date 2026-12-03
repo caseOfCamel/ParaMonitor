@@ -56,7 +56,7 @@ export function LP15Skin({ view }: { view: DeviceView }) {
         {on && (
           <>
             <div className="lp-topbar">
-              <span className="lp-hr-label" style={{ color: C.hr }}>HR</span>
+              <span className="lp-hr-label" style={{ color: C.hr }}>{d.hrFromSpo2 ? 'PR' : 'HR'}</span>
               <span className="lp-clock">{elapsed(view.now, s.startedAt)}</span>
               <span className="lp-time">{clock(view.now)}</span>
               <span className="lp-battbox">

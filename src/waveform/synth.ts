@@ -78,9 +78,19 @@ export function complexAt(kind: BeatKind, dt: number, rr: number): number {
 }
 
 /** Pleth pulse shape, `dt` seconds after the pulse foot. */
-function plethAt(dt: number): number {
-  if (dt < 0 || dt > 0.9) return 0;
-  return g(dt, 0.12, 0.05, 1) + g(dt, 0.34, 0.07, 0.32);
+/**
+ * One pulse of the SpO2 plethysmogram, `dt` seconds after the pulse arrives.
+ * Real pleth waves are broad: a quick upstroke, a rounded peak, then a slow fall with a
+ * dicrotic notch, filling most of the beat. `rr` (s between beats) narrows it at fast rates.
+ */
+export function plethAt(dt: number, rr = 0.8): number {
+  const k = Math.min(1, Math.max(0.45, rr / 0.8));
+  if (dt < 0 || dt > 1.3 * k) return 0;
+  const peak = 0.17 * k;
+  const systolic = dt < peak ? Math.exp(-((dt - peak) ** 2) / (2 * (0.065 * k) ** 2)) : Math.exp(-((dt - peak) ** 2) / (2 * (0.2 * k) ** 2));
+  const dicrotic = g(dt, 0.42 * k, 0.085 * k, 0.22);
+  const notch = g(dt, 0.34 * k, 0.03 * k, 0.07);
+  return systolic + dicrotic - notch;
 }
 
 export class PatientSynth {
@@ -169,7 +179,7 @@ export class PatientSynth {
     let pleth = 0;
     for (const b of this.beats) {
       ecg += complexAt(b.kind, t - b.t, b.rr);
-      if (info.hasPulse) pleth += plethAt(t - b.t - 0.2);
+      if (info.hasPulse) pleth += plethAt(t - b.t - 0.2, b.rr);
     }
     ecg += this.baseline(t);
     ecg *= p.amplitude;
