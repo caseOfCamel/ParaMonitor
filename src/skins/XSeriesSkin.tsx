@@ -50,7 +50,7 @@ export function XSeriesSkin({ view }: { view: DeviceView }) {
       <div className="zx-softkeys">
         <Key view={view} label="Lead" onPress={view.actions.cycleLead} className="zx-soft" />
         <Key view={view} label="12-Lead" functional={false} className="zx-soft" />
-        <Key view={view} label="CO2" functional={false} className="zx-soft" />
+        <Key view={view} label="CO2" onPress={view.actions.toggleCo2} className={`zx-soft ${view.co2On ? 'latched' : ''}`} title="CO2 monitoring on / off" />
         <Key view={view} label="Drugs" functional={false} className="zx-soft" />
         <Key view={view} label="Sync" functional={false} className="zx-soft" />
         <Key view={view} label="NIBP" onPress={view.actions.startNibp} className="zx-soft" />
@@ -81,7 +81,7 @@ export function XSeriesSkin({ view }: { view: DeviceView }) {
             <div className="zx-icons">
               <div className="zx-icon">I, II,<br />III…</div>
               <div className="zx-icon big">12</div>
-              <div className="zx-icon">CO<sub>2</sub></div>
+              <div className={`zx-icon ${view.co2On ? 'active' : ''}`}>CO<sub>2</sub></div>
               <div className="zx-icon big">✚</div>
               <div className="zx-icon">SYNC</div>
               <div className="zx-icon">NIBP</div>
@@ -106,7 +106,7 @@ export function XSeriesSkin({ view }: { view: DeviceView }) {
                   <span>{etco2Max / 2}</span>
                   <span>0</span>
                 </div>
-                {!d.capno && <div className="zx-off" style={{ color: C.co2 }}>CO2 NOT CONNECTED</div>}
+                {!d.capno && <div className="zx-off" style={{ color: C.co2 }}>{view.co2On ? 'CO2 NOT CONNECTED' : 'CO2 OFF'}</div>}
                 <WaveformStrip engine={view.engine} channel="capno" color={C.co2} enabled={d.capno} range={[-3, etco2Max]} lineWidth={1.4} fill widthMm={100} />
               </div>
               <div className="zx-ch spo2">
@@ -121,7 +121,7 @@ export function XSeriesSkin({ view }: { view: DeviceView }) {
             <div className="zx-nums">
               <div className={`zx-num hr ${view.alarms.hr ? 'alarm' : ''}`}>
                 <div className="zx-hdr" style={{ background: C.hr }}>
-                  HR {d.ecgLead && d.hr != null && <span key={view.beat} className="heart">♥</span>}
+                  {d.hrFromSpo2 ? 'PR' : 'HR'} {d.hr != null && <span key={view.beat} className="heart">♥</span>}
                   <small>bpm</small>
                 </div>
                 <div className="zx-val xl" style={{ color: C.hr }}>{d.hrShown ? dash(d.hr) : '---'}</div>

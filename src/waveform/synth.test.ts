@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PatientSynth, capnoAt, type SynthParams } from './synth';
+import { PatientSynth, capnoAt, plethAt, type SynthParams } from './synth';
 
 const base: SynthParams = { rhythm: 'nsr', hr: 60, amplitude: 1, artifact: 'none', rr: 12, etco2: 38, spo2: 98 };
 
@@ -49,5 +49,14 @@ describe('PatientSynth', () => {
     expect(capnoAt(0.3, 40, 'bronchospasm')).toBeGreaterThan(capnoAt(0.15, 40, 'bronchospasm'));
     expect(capnoAt(0.549, 40, 'bronchospasm')).toBeGreaterThan(39.5);
     expect(capnoAt(0.8, 40, 'bronchospasm')).toBe(0);
+  });
+
+  it('draws a broad pleth pulse: rounded peak, slow fall, gone before the next beat', () => {
+    expect(plethAt(0.17)).toBeGreaterThan(0.95); // peak
+    expect(plethAt(0.05)).toBeLessThan(0.3); // still rising
+    expect(plethAt(0.4)).toBeGreaterThan(0.5); // broad: still high well after the peak
+    expect(plethAt(0.75)).toBeLessThan(0.1); // back near baseline by the next beat at 75 bpm
+    // fast rates squeeze the pulse so beats don't pile up
+    expect(plethAt(0.35, 0.4)).toBeLessThan(plethAt(0.35, 0.8));
   });
 });

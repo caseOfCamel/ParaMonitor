@@ -592,9 +592,10 @@ details summary {
   font-size: 13px;
 }
 .presets {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  /* two columns when there's room (desktop, tablet), one on phones */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: 6px;
 }
 .preset {
   display: flex;

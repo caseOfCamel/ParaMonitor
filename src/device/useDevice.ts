@@ -28,6 +28,8 @@ export interface Display {
   hr: number | null;
   /** HR tile shown (sensor attached); value can still be null = "---". */
   hrShown: boolean;
+  /** True when the rate shown comes from the SpO2 probe (pulse rate, "PR") rather than the ECG. */
+  hrFromSpo2: boolean;
   spo2: number | null;
   spo2Shown: boolean;
   pleth: boolean;
@@ -57,6 +59,8 @@ export interface DeviceActions {
   startNibp(): void;
   cycleLead(): void;
   toggleMute(): void;
+  /** X-series: the soft key beside the CO2 icon turns CO2 monitoring on / off. */
+  toggleCo2(): void;
   silenceAlarms(): void;
   notAvailable(label: string): void;
   /** Call from any user gesture; browsers only allow audio after one. */
@@ -77,6 +81,8 @@ export interface DeviceView {
   rhythmAlarm: string | null;
   alarmsSilencedUntil: number;
   muted: boolean;
+  /** X-series CO2 monitoring switched on with its soft key (the LP15 starts CO2 when the line is connected). */
+  co2On: boolean;
   toast: string | null;
   beat: number;
   engine: MonitorEngine;
@@ -88,7 +94,7 @@ export interface DeviceView {
 export const ENERGY_STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30, 50, 70, 85, 100, 120, 150, 170, 200, 225, 250, 275, 300, 325, 360];
 
 const EMPTY_DISPLAY: Display = {
-  ecgLead: null, hr: null, hrShown: false, spo2: null, spo2Shown: false, pleth: false, nibpShown: false,
+  ecgLead: null, hr: null, hrShown: false, hrFromSpo2: false, spo2: null, spo2Shown: false, pleth: false, nibpShown: false,
   rr: null, rrShown: false, etco2: null, etco2Shown: false, capno: false, temp: null, tempShown: false,
 };
 
@@ -102,6 +108,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
   const [nibp, setNibp] = useState<NibpState>({ status: 'idle', cuff: 0, reading: null });
   const [lead, setLead] = useState<EcgLead>('II');
   const [muted, setMuted] = useState(false);
+  const [co2On, setCo2On] = useState(false);
   const [silencedUntil, setSilencedUntil] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [beat, setBeat] = useState(0);
@@ -258,31 +265,35 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
     const vit = effective.vitals;
     const ecgLead: EcgLead | null = lead === 'PADS' ? (device.padsAttached ? 'PADS' : v.ecg ? 'II' : null) : v.ecg ? 'II' : device.padsAttached ? 'PADS' : null;
     const perfusing = effective.hasPulse;
+    // The X-series only shows CO2 once its CO2 soft key has been pressed.
+    const co2Active = scenario.skin !== 'xseries' || co2On;
     return {
       ecgLead,
       hrShown: v.hr,
+      hrFromSpo2: v.hr && !ecgLead,
       // HR comes from the ECG when there is one, otherwise it is the pulse rate from the SpO2 probe.
       hr: !v.hr ? null : ecgLead ? (info.countable ? Math.round(vit.hr) : null) : perfusing ? Math.round(vit.hr) : null,
       spo2Shown: v.spo2,
       spo2: v.spo2 && perfusing ? Math.round(vit.spo2) : null,
       pleth: v.pleth,
       nibpShown: v.nibp,
-      rrShown: v.rr,
-      rr: v.rr && vit.rr > 0 ? Math.round(vit.rr) : v.rr ? 0 : null,
-      etco2Shown: v.etco2,
-      etco2: v.etco2 ? Math.round(vit.etco2) : null,
-      capno: v.capno,
+      rrShown: v.rr && co2Active,
+      rr: v.rr && co2Active ? (vit.rr > 0 ? Math.round(vit.rr) : 0) : null,
+      etco2Shown: v.etco2 && co2Active,
+      etco2: v.etco2 && co2Active ? Math.round(vit.etco2) : null,
+      capno: v.capno && co2Active,
       tempShown: v.temp,
       temp: v.temp ? Math.round(vit.temp * 10) / 10 : null,
     };
-  }, [scenario, effective, device.padsAttached, lead, power]);
+  }, [scenario, effective, device.padsAttached, lead, power, co2On]);
   displayRef.current = display;
 
   // --- QRS beep ----------------------------------------------------------------------
   useEffect(() => {
     engine.onBeat = () => {
       const d = displayRef.current;
-      if (!d.ecgLead) return;
+      // Beep and pulse indicators follow the ECG, or the SpO2 pulse when only the probe is on.
+      if (!d.ecgLead && !(d.pleth && d.spo2 != null)) return;
       setBeat((b) => b + 1);
       if (d.hrShown) audio.qrs(d.spo2);
     };
@@ -407,6 +418,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
       const fresh = { ...initialDeviceState(backend.serverNow(), skin === 'xseries' ? 120 : defaultEnergy, 'aed'), padsAttached: deviceRef.current.padsAttached };
       deviceRef.current = fresh;
       setDevice(fresh);
+      setCo2On(false);
       bootTimer.current = window.setTimeout(() => {
         bootTimer.current = null;
         setPower('on');
@@ -427,6 +439,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
     const off = { ...initialDeviceState(backend.serverNow(), defaultEnergy), padsAttached: deviceRef.current.padsAttached };
     deviceRef.current = off;
     setDevice(off);
+    setCo2On(false);
     setNibp({ status: 'idle', cuff: 0, reading: null });
     setPower('off');
     powerRef.current = 'off';
@@ -466,6 +479,12 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
           return !m;
         });
       },
+      toggleCo2: on(() => {
+        setCo2On((c) => {
+          log({ type: 'button', detail: c ? 'CO2 monitoring off' : 'CO2 monitoring on' });
+          return !c;
+        });
+      }),
       silenceAlarms: on(() => {
         setSilencedUntil(backend.serverNow() + 120_000);
         audio.setAlarm(false);
@@ -493,6 +512,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
     rhythmAlarm,
     alarmsSilencedUntil: silencedUntil,
     muted,
+    co2On,
     toast,
     beat,
     engine,

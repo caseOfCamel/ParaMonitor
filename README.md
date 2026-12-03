@@ -13,9 +13,9 @@ instructor allows.
 
 | Area | Functional |
 | --- | --- |
-| Monitoring | 3-lead ECG + HR, SpO2 + pleth, NIBP (realistic cycle), RR, EtCO2 + capnography, Temp |
+| Monitoring | 3-lead ECG + HR, SpO2 + pleth (pulse rate "PR" and pulse tone when ECG is off), NIBP (realistic cycle), RR, EtCO2 + capnography (X-series: switched on with the soft key beside the CO2 icon), Temp |
 | Defib | Analyze (AED flow with voice prompts), energy select, Charge (tone, charge time by energy), Shock, Disarm, 60 s auto-disarm, pads check, AED/Manual mode |
-| Audio | QRS beep (pitch follows SpO2), alarms, charge/ready tones, voice prompts, mute |
+| Audio | QRS / pulse beep (pitch follows SpO2), alarms, charge/ready tones, voice prompts, mute |
 | Host | 12 rhythms, amplitude, CPR/motion artifact, normal or shark-fin capnography, vitals with trends, procedure switches (what the learner has attached), shock outcome (stay or convert), next-Analyze result (random by default), alarm limits, presets, live learner list and event feed |
 | Log | Timestamped events per room, time to first shock, CSV export |
 
