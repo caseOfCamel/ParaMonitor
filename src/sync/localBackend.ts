@@ -113,10 +113,12 @@ export class LocalBackend implements SyncBackend {
     });
   }
 
-  async joinRoom(code: string, name: string): Promise<void> {
+  async joinRoom(code: string): Promise<string> {
     const now = this.serverNow();
+    let name = '';
     this.write(code, (r) => {
       const prev = r.members[this.uid];
+      name = prev?.name || `Learner ${Object.keys(r.members).length + 1}`;
       r.members[this.uid] = { name, joinedAt: prev?.joinedAt ?? now, online: true, lastSeen: now };
     });
     window.addEventListener('pagehide', () => {
@@ -129,6 +131,7 @@ export class LocalBackend implements SyncBackend {
         /* room may be gone */
       }
     });
+    return name;
   }
 
   subscribeMembers(code: string, cb: (members: Record<string, Member>) => void): Unsubscribe {

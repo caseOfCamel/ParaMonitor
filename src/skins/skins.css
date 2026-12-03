@@ -187,3 +187,32 @@
   color: #f0b429;
 }
 
+
+/* 2-minute CPR countdown, drawn over the waveform area of either skin */
+.zx-waves,
+.lp-waves {
+  position: relative;
+}
+.cpr-overlay {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 12px;
+  border: 2px solid #fff;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: 700;
+}
+.cpr-overlay span {
+  font-size: 16px;
+}
+.cpr-overlay b {
+  font-size: 34px;
+  font-variant-numeric: tabular-nums;
+}

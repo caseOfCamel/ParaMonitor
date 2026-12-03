@@ -6,11 +6,15 @@ import type { EventType } from '../shared/types';
  *
  *   idle → analyzing → shockAdvised → charging → charged → shocked / disarmed → idle
  *
+ * AED mode follows the real rescue cycle:
+ *   pads on → analyzing → (shock advised → auto-charge → push shock) or (no shock advised)
+ *           → cpr (2-minute countdown) → analyzing again → …
+ *
  * Pure: `reduce(state, event, ctx)` returns the next state plus a list of side effects
  * (speech, tones, log entries, timers, shock delivery) that the `useDevice` hook performs.
  */
 
-export type Phase = 'idle' | 'analyzing' | 'shockAdvised' | 'noShockAdvised' | 'charging' | 'charged' | 'shocked' | 'disarmed';
+export type Phase = 'idle' | 'analyzing' | 'shockAdvised' | 'noShockAdvised' | 'charging' | 'charged' | 'shocked' | 'disarmed' | 'cpr';
 export type DeviceMode = 'aed' | 'manual';
 
 export interface DeviceState {
@@ -26,13 +30,17 @@ export interface DeviceState {
   /** Prompt shown in the device's message bar. */
   message: string;
   lastResult: AnalysisResult | null;
+  /** Server time the current 2-minute CPR period ends (phase 'cpr'). */
+  cprUntil: number | null;
 }
 
 export type DeviceEvent =
   | { type: 'PADS'; attached: boolean }
   | { type: 'SET_MODE'; mode: DeviceMode }
   | { type: 'SET_ENERGY'; joules: number }
-  | { type: 'ANALYZE' }
+  /** `auto` marks an analysis the device started itself (pads just applied, or CPR period over). */
+  | { type: 'ANALYZE'; auto?: 'pads' | 'cpr' }
+  | { type: 'CPR_DONE' }
   | { type: 'ANALYSIS_ELAPSED' }
   | { type: 'CHARGE' }
   | { type: 'CHARGE_DONE' }
@@ -66,6 +74,8 @@ export const CHARGED_TIMEOUT_MS = 60_000;
 export const SHOCKED_HOLD_MS = 3000;
 export const DISARMED_HOLD_MS = 2000;
 export const NO_SHOCK_HOLD_MS = 6000;
+/** CPR period between analyses, as on real AEDs. */
+export const CPR_MS = 120_000;
 
 export function initialDeviceState(now: number, energy = 200, mode: DeviceMode = 'manual'): DeviceState {
   return {
@@ -78,6 +88,7 @@ export function initialDeviceState(now: number, energy = 200, mode: DeviceMode =
     shockCount: 0,
     message: '',
     lastResult: null,
+    cprUntil: null,
   };
 }
 
@@ -95,7 +106,7 @@ function startCharging(state: DeviceState, now: number, message: string, speak?:
     { kind: 'timer', event: { type: 'CHARGE_DONE' }, ms: chargeTimeMs(energy) },
   ];
   if (speak) effects.unshift({ kind: 'speak', text: speak });
-  return { state: to(state, 'charging', now, { chargedEnergy: energy, message }), effects };
+  return { state: to(state, 'charging', now, { chargedEnergy: energy, message, cprUntil: null }), effects };
 }
 
 function disarm(state: DeviceState, now: number, reason: string): ReduceResult {
@@ -121,6 +132,19 @@ function needPads(state: DeviceState): ReduceResult {
 
 const none = (state: DeviceState): ReduceResult => ({ state, effects: [] });
 
+/** Start (or restart) the 2-minute CPR period. The device re-analyzes when it ends. */
+function startCpr(state: DeviceState, now: number, message: string, speak: string, extra: Effect[] = []): ReduceResult {
+  return {
+    state: to(state, 'cpr', now, { message, cprUntil: now + CPR_MS, chargedEnergy: null }),
+    effects: [
+      ...extra,
+      { kind: 'speak', text: speak },
+      { kind: 'log', type: 'cpr', detail: 'CPR prompted - 2:00 timer started' },
+      { kind: 'timer', event: { type: 'CPR_DONE' }, ms: CPR_MS },
+    ],
+  };
+}
+
 export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContext): ReduceResult {
   const { now } = ctx;
   const p = state.phase;
@@ -128,16 +152,13 @@ export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContex
   switch (event.type) {
     case 'PADS': {
       if (event.attached === state.padsAttached) return none(state);
-      const logged: Effect = { kind: 'log', type: 'pads', detail: event.attached ? 'Pads attached' : 'Pads removed' };
+      // Pads are set by the instructor (Procedures completed), who logs the change.
       const next = { ...state, padsAttached: event.attached, message: event.attached ? '' : 'CONNECT ELECTRODES' };
-      if (!event.attached && (p === 'charging' || p === 'charged')) {
-        const r = disarm(next, now, 'Pads removed - disarmed');
-        return { state: r.state, effects: [logged, ...r.effects] };
-      }
+      if (!event.attached && (p === 'charging' || p === 'charged')) return disarm(next, now, 'Pads removed - disarmed');
       if (!event.attached && p === 'analyzing') {
-        return { state: to(next, 'idle', now), effects: [logged, { kind: 'speak', text: 'Connect electrodes.' }] };
+        return { state: to(next, 'idle', now), effects: [{ kind: 'speak', text: 'Connect electrodes.' }] };
       }
-      return { state: next, effects: [logged] };
+      return none(next);
     }
 
     case 'SET_MODE': {
@@ -148,7 +169,7 @@ export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContex
         const r = disarm(next, now, 'Mode changed - disarmed');
         return { state: r.state, effects: [logged, ...r.effects] };
       }
-      if (p === 'analyzing') return { state: to(next, 'idle', now, { message: '' }), effects: [logged] };
+      if (p === 'analyzing' || p === 'cpr') return { state: to(next, 'idle', now, { message: '', cprUntil: null }), effects: [logged] };
       return { state: next, effects: [logged] };
     }
 
@@ -174,13 +195,15 @@ export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContex
       const effects: Effect[] = [];
       if (state.mode !== 'aed') effects.push({ kind: 'log', type: 'mode', detail: 'Mode: AED' });
       if (p === 'charged') effects.push({ kind: 'tone', tone: 'stop' }, { kind: 'log', type: 'disarm', detail: 'Disarmed for analysis' });
+      const detail =
+        event.auto === 'pads' ? 'Auto-analysis (pads applied)' : event.auto === 'cpr' ? 'Auto-analysis (2 min CPR complete)' : 'Analyze pressed';
       effects.push(
-        { kind: 'speak', text: 'Analyzing now. Stand clear.' },
-        { kind: 'log', type: 'analyze', detail: 'Analyze pressed' },
+        { kind: 'speak', text: event.auto === 'cpr' ? 'Stop C P R. Analyzing now. Stand clear.' : 'Analyzing now. Stand clear.' },
+        { kind: 'log', type: 'analyze', detail },
         { kind: 'timer', event: { type: 'ANALYSIS_ELAPSED' }, ms: ANALYSIS_MS },
       );
       return {
-        state: to(state, 'analyzing', now, { mode: 'aed', chargedEnergy: null, message: 'ANALYZING NOW - STAND CLEAR', lastResult: null }),
+        state: to(state, 'analyzing', now, { mode: 'aed', chargedEnergy: null, message: 'ANALYZING NOW - STAND CLEAR', lastResult: null, cprUntil: null }),
         effects,
       };
     }
@@ -196,6 +219,15 @@ export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContex
             { kind: 'log', type: 'analysis', detail: 'Motion detected - analysis aborted' },
           ],
         };
+      }
+      if (result === 'noShock' && state.mode === 'aed') {
+        return startCpr(
+          { ...state, lastResult: result },
+          now,
+          'NO SHOCK ADVISED - BEGIN CPR',
+          'No shock advised. Start C P R.',
+          [{ kind: 'log', type: 'analysis', detail: 'No shock advised' }],
+        );
       }
       if (result === 'noShock') {
         return {
@@ -244,13 +276,20 @@ export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContex
       if (p !== 'charged' || !state.padsAttached) return none(state);
       const energy = state.chargedEnergy ?? state.energy;
       const count = state.shockCount + 1;
+      if (state.mode === 'aed') {
+        return startCpr({ ...state, shockCount: count }, now, `SHOCK ${count} DELIVERED - BEGIN CPR`, 'Shock delivered. Start C P R.', [
+          { kind: 'tone', tone: 'shock' },
+          { kind: 'deliverShock', energy },
+          { kind: 'log', type: 'shock', detail: `Shock ${count} delivered at ${energy} J`, energy },
+        ]);
+      }
       return {
         state: to(state, 'shocked', now, { shockCount: count, chargedEnergy: null, message: `SHOCK ${count} DELIVERED - ${energy} J` }),
         effects: [
           { kind: 'tone', tone: 'shock' },
           { kind: 'deliverShock', energy },
           { kind: 'log', type: 'shock', detail: `Shock ${count} delivered at ${energy} J`, energy },
-          { kind: 'speak', text: state.mode === 'aed' ? 'Shock delivered. Begin C P R.' : 'Shock delivered.' },
+          { kind: 'speak', text: 'Shock delivered.' },
           { kind: 'timer', event: { type: 'RESET' }, ms: SHOCKED_HOLD_MS },
         ],
       };
@@ -260,6 +299,12 @@ export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContex
       if (p !== 'charging' && p !== 'charged' && p !== 'shockAdvised') return none(state);
       if (p === 'shockAdvised') return { state: to(state, 'idle', now, { message: '' }), effects: [] };
       return disarm(state, now, event.reason === 'timeout' ? 'Auto-disarmed after 60 s' : 'Disarmed by user');
+    }
+
+    case 'CPR_DONE': {
+      if (p !== 'cpr') return none(state);
+      if (!state.padsAttached) return { ...needPads(to(state, 'idle', now, { cprUntil: null })) };
+      return reduce(state, { type: 'ANALYZE', auto: 'cpr' }, ctx);
     }
 
     case 'RESET': {

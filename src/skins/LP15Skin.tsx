@@ -1,7 +1,7 @@
 import type { DeviceView } from '../device/useDevice';
 import { WaveformStrip } from '../waveform/WaveformStrip';
 import { BootScreen, Key, Toast, alarmText, clock, dash, elapsed } from './common';
-import { phaseLabel } from './XSeriesSkin';
+import { CprOverlay, phaseLabel } from './XSeriesSkin';
 
 export const LP_W = 1200;
 export const LP_H = 900;
@@ -138,6 +138,7 @@ export function LP15Skin({ view }: { view: DeviceView }) {
 
             {/* waveforms */}
             <div className="lp-waves">
+              <CprOverlay view={view} className="cpr-overlay lp-cpr" />
               <div className="lp-ch ecg">
                 <div className="lp-ch-label" style={{ color: C.ecg }}>
                   {d.ecgLead === 'PADS' ? 'PADDLES' : 'II'} x1.0
@@ -284,18 +285,15 @@ export function LP15Skin({ view }: { view: DeviceView }) {
         <div className="lp-latch" />
       </div>
 
-      {/* therapy cable connector: tap to connect / disconnect pads */}
-      <button
-        type="button"
+      {/* therapy cable connector: shows the pads state the instructor has set */}
+      <div
         className={`lp-connector ${device.padsAttached ? 'connected' : ''}`}
-        onPointerDown={() => view.actions.unlockAudio()}
-        onClick={view.actions.togglePads}
-        title={device.padsAttached ? 'Disconnect pads' : 'Connect pads'}
-        aria-label={device.padsAttached ? 'Disconnect pads' : 'Connect pads'}
+        title={device.padsAttached ? 'Pads connected' : 'Pads not connected'}
+        aria-label={device.padsAttached ? 'Pads connected' : 'Pads not connected'}
       >
         <span className="lp-plug">⟷</span>
         <span className="lp-cable" />
-      </button>
+      </div>
     </div>
   );
 }

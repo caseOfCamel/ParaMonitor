@@ -54,7 +54,6 @@ export interface DeviceActions {
   setEnergy(j: number): void;
   stepEnergy(dir: 1 | -1): void;
   setMode(m: DeviceMode): void;
-  togglePads(): void;
   startNibp(): void;
   cycleLead(): void;
   toggleMute(): void;
@@ -379,8 +378,19 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
 
   // --- join ---------------------------------------------------------------------------
   useEffect(() => {
-    void backend.joinRoom(code, name).then(() => log({ type: 'join', detail: `${name} joined` }));
-  }, [backend, code, name, log]);
+    log({ type: 'join', detail: `${name} joined` });
+  }, [name, log]);
+
+  // --- pads: the instructor decides when they are on (Procedures completed) ----------
+  const padsOn = !!scenario?.visibility.pads;
+  useEffect(() => {
+    if (deviceRef.current.padsAttached === padsOn) return;
+    dispatch({ type: 'PADS', attached: padsOn });
+    // An AED analyzes on its own as soon as it detects pads.
+    if (padsOn && powerRef.current === 'on' && deviceRef.current.mode === 'aed' && deviceRef.current.phase === 'idle') {
+      dispatch({ type: 'ANALYZE', auto: 'pads' });
+    }
+  }, [padsOn, dispatch]);
 
   // --- actions --------------------------------------------------------------------------
   const powerToggle = useCallback(() => {
@@ -393,13 +403,16 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
       log({ type: 'power', detail: 'Monitor turned on' });
       // fresh device each power cycle; energy default depends on the skin
       const skin = scenarioRef.current?.skin;
-      const fresh = { ...initialDeviceState(backend.serverNow(), skin === 'xseries' ? 120 : defaultEnergy), padsAttached: deviceRef.current.padsAttached };
+      // powers up in AED mode, like an SAED; learners can switch to manual
+      const fresh = { ...initialDeviceState(backend.serverNow(), skin === 'xseries' ? 120 : defaultEnergy, 'aed'), padsAttached: deviceRef.current.padsAttached };
       deviceRef.current = fresh;
       setDevice(fresh);
       bootTimer.current = window.setTimeout(() => {
         bootTimer.current = null;
         setPower('on');
         powerRef.current = 'on';
+        // pads already on at power-up: an AED starts analyzing straight away
+        if (deviceRef.current.padsAttached && deviceRef.current.mode === 'aed') dispatch({ type: 'ANALYZE', auto: 'pads' });
       }, BOOT_MS);
       return;
     }
@@ -421,7 +434,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
   }, [audio, backend, defaultEnergy, log]);
 
   const actions: DeviceActions = useMemo(() => {
-    /** Every key except ON and the pads does nothing while the monitor is off. */
+    /** Every key except ON does nothing while the monitor is off. */
     const on =
       <A extends unknown[]>(fn: (...a: A) => void) =>
       (...a: A) => {
@@ -442,7 +455,6 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
         dispatch({ type: 'SET_ENERGY', joules: j });
       }),
       setMode: on((m: DeviceMode) => dispatch({ type: 'SET_MODE', mode: m })),
-      togglePads: () => dispatch({ type: 'PADS', attached: !deviceRef.current.padsAttached }),
       startNibp: on(startNibp),
       cycleLead: on(() => {
         setLead((l) => (l === 'II' ? 'PADS' : 'II'));

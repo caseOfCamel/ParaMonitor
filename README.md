@@ -68,27 +68,31 @@ tabs of the same browser only. That is handy for trying it out and for developme
 
 1. Instructor opens the site and clicks **Host a session**. A room code and a QR code appear at
    the top. Click the QR code to show it full screen on a projector.
-2. Learners scan the QR code (or open the site and type the code) and enter their name. Each
-   learner device gets its own simulated monitor, scaled to fill the screen with no scrolling.
+2. Learners scan the QR code (or open the site and type the code). No name is needed: each
+   device is numbered in join order (Learner 1, Learner 2, …). Each learner device gets its own simulated monitor, scaled to fill the screen with no scrolling.
    Everyone sees the same patient.
 3. The monitor starts **off**. Learners press the power key (green button on top of the
    X-series-style case, **ON** on the LP15-style case). After a short self-test the screen comes on.
    While it is off, every other key does nothing.
 4. Pick a preset (e.g. *Status asthmaticus* or *Major bleed - Decompensated shock*) or set the rhythm and vitals by hand. Presets don't change *Procedures completed*, so learners still attach each sensor.
-5. Under **Procedures completed**, tick each step as the student does it: 3-lead ECG attached,
-   SpO2 probe on, BP cuff on, EtCO2 line connected, Temp probe on. Each one reveals everything
+5. Under **Procedures completed**, tick each step as the student does it: Defib pads applied,
+   3-lead ECG attached, SpO2 probe on, BP cuff on, EtCO2 line connected, Temp probe on. Each one reveals everything
    that sensor gives (e.g. SpO2 probe → SpO2, pleth wave and pulse rate). Until then those
    readings show dashes or "LEADS OFF", like a monitor with nothing connected.
    **Next Analyze result** is **Random** by default, so learners can't predict the advisory.
    Pick Shock advised or No shock advised to set the next analysis only.
-6. Learners press **Apply pads** in the bar above the device (or tap the cable connector on the
-   LP15-style case) before analyzing or charging.
-   With pads on, the ECG shows through the pads even if 3-lead is hidden.
+6. **Defib pads applied** is yours to judge, not the learner's. Until you tick it, the device shows
+   CHECK PADS / CONNECT ELECTRODES and refuses Analyze, Charge and Shock. With pads on, the ECG
+   shows through the pads even if 3-lead is off. Unticking it during a charge disarms the device.
+   The device powers up in **AED mode** and runs the real rescue cycle on its own:
+   pads on → *Analyzing, stand clear* → shock advised → auto-charge → *Push shock* → shock →
+   *Begin CPR* with a 2:00 countdown → re-analyze → … A no-shock result also goes straight to
+   CPR with a fresh 2:00. Learners can still press Analyze during CPR, or switch to Manual mode.
 7. Restart the **Scenario clock** when the case begins. Time to first shock is measured from it.
 8. **Export CSV** at the end for debriefing.
 
-Learners who lose connection can reload the page. Their name is remembered and they rejoin the
-same room automatically.
+Learners who lose connection can reload the page. They rejoin the same room automatically and
+keep their learner number.
 
 ## Project layout
 

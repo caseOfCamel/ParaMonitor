@@ -30,7 +30,8 @@ export interface Vitals {
 export type VitalKey = keyof Vitals;
 
 /** Everything the Host can hide or reveal on the learner's monitor. */
-export type VisibilityKey = 'ecg' | 'hr' | 'spo2' | 'pleth' | 'nibp' | 'rr' | 'etco2' | 'capno' | 'temp';
+/** 'pads' is not a reading: it means the instructor confirmed defib pads are on the patient. */
+export type VisibilityKey = 'ecg' | 'hr' | 'spo2' | 'pleth' | 'nibp' | 'rr' | 'etco2' | 'capno' | 'temp' | 'pads';
 export type Visibility = Record<VisibilityKey, boolean>;
 
 export type AlarmKey = 'hr' | 'spo2' | 'sys' | 'rr' | 'etco2';
@@ -113,7 +114,8 @@ export type EventType =
   | 'nibp'
   | 'conversion'
   | 'button'
-  | 'power';
+  | 'power'
+  | 'cpr';
 
 export interface LogEvent {
   at: number;
