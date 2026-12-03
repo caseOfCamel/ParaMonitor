@@ -99,6 +99,11 @@ describe('device state machine', () => {
     expect(run(charged, [{ type: 'PADS', attached: false }]).s.phase).toBe('disarmed');
   });
 
+  it('pad changes come from the instructor, so the device does not log them itself', () => {
+    const { effects } = run({ ...initialDeviceState(0, 200, 'manual') }, [{ type: 'PADS', attached: true }]);
+    expect(effects.filter((e) => e.kind === 'log')).toEqual([]);
+  });
+
   it('charged state schedules a 60 s auto-disarm', () => {
     const { effects } = run(withPads(), [{ type: 'CHARGE' }, { type: 'CHARGE_DONE' }]);
     const timers = effects.filter((e) => e.kind === 'timer');

@@ -54,7 +54,6 @@ export interface DeviceActions {
   setEnergy(j: number): void;
   stepEnergy(dir: 1 | -1): void;
   setMode(m: DeviceMode): void;
-  togglePads(): void;
   startNibp(): void;
   cycleLead(): void;
   toggleMute(): void;
@@ -379,8 +378,14 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
 
   // --- join ---------------------------------------------------------------------------
   useEffect(() => {
-    void backend.joinRoom(code, name).then(() => log({ type: 'join', detail: `${name} joined` }));
-  }, [backend, code, name, log]);
+    log({ type: 'join', detail: `${name} joined` });
+  }, [name, log]);
+
+  // --- pads: the instructor decides when they are on (Procedures completed) ----------
+  const padsOn = !!scenario?.visibility.pads;
+  useEffect(() => {
+    if (deviceRef.current.padsAttached !== padsOn) dispatch({ type: 'PADS', attached: padsOn });
+  }, [padsOn, dispatch]);
 
   // --- actions --------------------------------------------------------------------------
   const powerToggle = useCallback(() => {
@@ -421,7 +426,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
   }, [audio, backend, defaultEnergy, log]);
 
   const actions: DeviceActions = useMemo(() => {
-    /** Every key except ON and the pads does nothing while the monitor is off. */
+    /** Every key except ON does nothing while the monitor is off. */
     const on =
       <A extends unknown[]>(fn: (...a: A) => void) =>
       (...a: A) => {
@@ -442,7 +447,6 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
         dispatch({ type: 'SET_ENERGY', joules: j });
       }),
       setMode: on((m: DeviceMode) => dispatch({ type: 'SET_MODE', mode: m })),
-      togglePads: () => dispatch({ type: 'PADS', attached: !deviceRef.current.padsAttached }),
       startNibp: on(startNibp),
       cycleLead: on(() => {
         setLead((l) => (l === 'II' ? 'PADS' : 'II'));

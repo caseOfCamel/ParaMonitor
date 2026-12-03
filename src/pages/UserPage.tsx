@@ -7,35 +7,36 @@ import { FitToScreen } from '../skins/FitToScreen';
 import { navigate } from '../nav';
 import { pickDock } from '../skins/dock';
 
-const NAME_KEY = 'paramonitor:name';
-
+/**
+ * Learners don't type a name: the room numbers them in join order ("Learner 1", "Learner 2", …)
+ * and the instructor's learner list and event log use that label.
+ */
 export function UserPage({ backend, code }: { backend: SyncBackend; code: string }) {
-  const [name, setName] = useState<string | null>(() => localStorage.getItem(NAME_KEY));
-  const [draft, setDraft] = useState(name ?? '');
+  const [name, setName] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
 
-  if (!name) {
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      if (!(await backend.roomExists(code))) {
+        if (alive) setMissing(true);
+        return;
+      }
+      const n = await backend.joinRoom(code);
+      if (alive) setName(n);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [backend, code]);
+
+  if (missing)
     return (
-      <div className="landing">
-        <form
-          className="landing-card narrow"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const n = draft.trim().slice(0, 40);
-            if (!n) return;
-            localStorage.setItem(NAME_KEY, n);
-            setName(n);
-          }}
-        >
-          <h1>Join room {code}</h1>
-          <p>Your name appears in the instructor&apos;s event log.</p>
-          <input className="name-input" autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Your name" aria-label="Your name" />
-          <button className="primary big" type="submit">
-            Start
-          </button>
-        </form>
+      <div className="center-msg">
+        Room {code} does not exist. <button onClick={() => navigate('/')}>Back</button>
       </div>
     );
-  }
+  if (!name) return <div className="center-msg">Joining room {code}…</div>;
   return <Device backend={backend} code={code} name={name} />;
 }
 
@@ -120,9 +121,6 @@ function Device({ backend, code, name }: { backend: SyncBackend; code: string; n
           Room <b>{code}</b> · {name}
         </span>
         {view.power === 'off' && <span className="lb-hint">Press {lp ? 'ON' : 'the power button'} to start the monitor</span>}
-        <button className={`pads-btn ${view.device.padsAttached ? 'on' : ''}`} onClick={view.actions.togglePads}>
-          {view.device.padsAttached ? '✓ Pads on' : 'Apply pads'}
-        </button>
         <button disabled={!on} onClick={() => view.actions.setMode(view.device.mode === 'aed' ? 'manual' : 'aed')} title="Switch AED / manual mode">
           {view.device.mode === 'aed' ? 'AED mode' : 'Manual mode'}
         </button>

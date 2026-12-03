@@ -77,7 +77,8 @@ rooms/
       at: number                  server timestamp
       byUid: string
     members/
-      {uid}/ { name, joinedAt, online, lastSeen }   online cleared via onDisconnect()
+      {uid}/ { name, joinedAt, online, lastSeen }   online cleared via onDisconnect(); name = "Learner N"
+    learnerSeq: N                                  atomic counter for learner numbers (+1 per new learner)
     events/
       {pushId}/ { at, uid, who, role, type, detail, energy?, rhythm? }   append-only
 ```

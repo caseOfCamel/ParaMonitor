@@ -284,18 +284,15 @@ export function LP15Skin({ view }: { view: DeviceView }) {
         <div className="lp-latch" />
       </div>
 
-      {/* therapy cable connector: tap to connect / disconnect pads */}
-      <button
-        type="button"
+      {/* therapy cable connector: shows the pads state the instructor has set */}
+      <div
         className={`lp-connector ${device.padsAttached ? 'connected' : ''}`}
-        onPointerDown={() => view.actions.unlockAudio()}
-        onClick={view.actions.togglePads}
-        title={device.padsAttached ? 'Disconnect pads' : 'Connect pads'}
-        aria-label={device.padsAttached ? 'Disconnect pads' : 'Connect pads'}
+        title={device.padsAttached ? 'Pads connected' : 'Pads not connected'}
+        aria-label={device.padsAttached ? 'Pads connected' : 'Pads not connected'}
       >
         <span className="lp-plug">⟷</span>
         <span className="lp-cable" />
-      </button>
+      </div>
     </div>
   );
 }

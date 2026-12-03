@@ -105,17 +105,32 @@ export class FirebaseBackend implements SyncBackend {
     await set(ref(this.db, `rooms/${code}/conversion`), conversion);
   }
 
-  async joinRoom(code: string, name: string): Promise<void> {
+  async joinRoom(code: string): Promise<string> {
     const me = ref(this.db, `rooms/${code}/members/${this.uid}`);
+    const existing = await get(me);
+    let name: string = existing.exists() ? (existing.val() as Member).name : '';
+    if (!name) {
+      let n: number;
+      try {
+        // Atomic counter so learners scanning the QR code at the same moment still get different numbers.
+        const r = await runTransaction(ref(this.db, `rooms/${code}/learnerSeq`), (cur: number | null) => (cur ?? 0) + 1);
+        n = r.snapshot.val() as number;
+      } catch {
+        // Older database rules without learnerSeq: fall back to counting members.
+        n = Object.keys((await get(ref(this.db, `rooms/${code}/members`))).val() ?? {}).length + 1;
+      }
+      name = `Learner ${n}`;
+    }
     // Re-register every time the connection comes back so rejoining after a drop is automatic.
     onValue(ref(this.db, '.info/connected'), async (s) => {
       if (s.val() !== true) return;
       await onDisconnect(me).update({ online: false, lastSeen: serverTimestamp() });
       const member: Member = { name, joinedAt: this.serverNow(), online: true, lastSeen: this.serverNow() };
-      const existing = await get(me);
-      if (existing.exists()) await update(me, { name, online: true, lastSeen: member.lastSeen });
+      const current = await get(me);
+      if (current.exists()) await update(me, { name, online: true, lastSeen: member.lastSeen });
       else await set(me, member);
     });
+    return name;
   }
 
   subscribeMembers(code: string, cb: (members: Record<string, Member>) => void): Unsubscribe {

@@ -16,6 +16,11 @@ describe('procedure switches', () => {
     expect(visibilityFor([]).hr).toBe(false);
   });
 
+  it('defib pads are a procedure of their own that reveals no reading', () => {
+    expect(visibilityFor(['pads'])).toMatchObject({ pads: true, ecg: false, hr: false, spo2: false });
+    expect(visibilityFor(['leads']).pads).toBe(false);
+  });
+
   it('round-trips through doneProcedures', () => {
     const all = PROCEDURES.map((p) => p.id);
     expect(doneProcedures(visibilityFor(all))).toEqual(all);

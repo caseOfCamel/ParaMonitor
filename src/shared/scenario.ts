@@ -4,12 +4,12 @@ import type { AlarmKey, Conversion, RhythmId, Scenario, Visibility, Vitals } fro
 export const DEFAULT_VITALS: Vitals = { hr: 78, spo2: 97, sys: 124, dia: 78, rr: 16, etco2: 38, temp: 36.8 };
 
 export const ALL_VISIBLE: Visibility = {
-  ecg: true, hr: true, spo2: true, pleth: true, nibp: true, rr: true, etco2: true, capno: true, temp: true,
+  ecg: true, hr: true, spo2: true, pleth: true, nibp: true, rr: true, etco2: true, capno: true, temp: true, pads: true,
 };
 
 /** A fresh scenario: monitor on, but no sensors "attached" yet. */
 export const NONE_VISIBLE: Visibility = {
-  ecg: false, hr: false, spo2: false, pleth: false, nibp: false, rr: false, etco2: false, capno: false, temp: false,
+  ecg: false, hr: false, spo2: false, pleth: false, nibp: false, rr: false, etco2: false, capno: false, temp: false, pads: false,
 };
 
 export function defaultScenario(now: number): Scenario {
@@ -24,7 +24,8 @@ export function defaultScenario(now: number): Scenario {
     vitalsFrom: { ...DEFAULT_VITALS },
     trendStartAt: now,
     trendDurationMs: 0,
-    visibility: { ...ALL_VISIBLE },
+    // monitoring sensors on, defib pads not yet applied
+    visibility: { ...ALL_VISIBLE, pads: false },
     shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 84 },
     shockDecision: 'random',
     shockDecisionSetAt: now,

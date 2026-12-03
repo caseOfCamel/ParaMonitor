@@ -22,8 +22,11 @@ export interface SyncBackend {
   writeScenario(code: string, scenario: Scenario): Promise<void>;
   writeConversion(code: string, conversion: Conversion): Promise<void>;
 
-  /** Registers presence; online is cleared automatically on disconnect. */
-  joinRoom(code: string, name: string): Promise<void>;
+  /**
+   * Registers presence (online is cleared automatically on disconnect) and resolves to this
+   * learner's display name: "Learner 1", "Learner 2", … in join order. Rejoining keeps the name.
+   */
+  joinRoom(code: string): Promise<string>;
   subscribeMembers(code: string, cb: (members: Record<string, Member>) => void): Unsubscribe;
 
   pushEvent(code: string, ev: NewEvent): Promise<void>;

@@ -128,16 +128,13 @@ export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContex
   switch (event.type) {
     case 'PADS': {
       if (event.attached === state.padsAttached) return none(state);
-      const logged: Effect = { kind: 'log', type: 'pads', detail: event.attached ? 'Pads attached' : 'Pads removed' };
+      // Pads are set by the instructor (Procedures completed), who logs the change.
       const next = { ...state, padsAttached: event.attached, message: event.attached ? '' : 'CONNECT ELECTRODES' };
-      if (!event.attached && (p === 'charging' || p === 'charged')) {
-        const r = disarm(next, now, 'Pads removed - disarmed');
-        return { state: r.state, effects: [logged, ...r.effects] };
-      }
+      if (!event.attached && (p === 'charging' || p === 'charged')) return disarm(next, now, 'Pads removed - disarmed');
       if (!event.attached && p === 'analyzing') {
-        return { state: to(next, 'idle', now), effects: [logged, { kind: 'speak', text: 'Connect electrodes.' }] };
+        return { state: to(next, 'idle', now), effects: [{ kind: 'speak', text: 'Connect electrodes.' }] };
       }
-      return { state: next, effects: [logged] };
+      return none(next);
     }
 
     case 'SET_MODE': {
