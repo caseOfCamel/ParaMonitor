@@ -1,4 +1,4 @@
-/* X-series-style skin. Fixed 1000 x 900 design, scaled by FitToScreen. */
+/* X-series-style skin. Fixed 1000 x 846 design (case starts at y=40), scaled by FitToScreen. */
 .zx {
   position: relative;
   font-family: Arial, Helvetica, sans-serif;
@@ -624,7 +624,7 @@
 }
 .zx-grille {
   left: 410px;
-  top: 834px;
+  top: 816px;
   width: 180px;
   display: flex;
   flex-direction: column;

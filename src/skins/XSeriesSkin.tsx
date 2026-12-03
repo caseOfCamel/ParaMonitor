@@ -3,7 +3,10 @@ import { WaveformStrip } from '../waveform/WaveformStrip';
 import { BootScreen, Key, Toast, alarmText, clock, dash, dateTime, elapsed, nibpText } from './common';
 
 export const XS_W = 1000;
-export const XS_H = 900;
+/** Height of the drawing in design pixels (everything is laid out on a 1000-wide grid). */
+export const XS_H = 846;
+/** The case starts 40 px down the drawing; the learner view crops that empty band away. */
+export const XS_TOP = 40;
 
 /** Colour conventions of the reference layout. */
 const C = {
@@ -241,7 +244,6 @@ export function XSeriesSkin({ view }: { view: DeviceView }) {
       <Key view={view} label="Disarm" onPress={view.actions.disarm} className="zx-disarm" title="Disarm">DISARM</Key>
 
       <div className="zx-grille" aria-hidden>
-        <i />
         <i />
         <i />
       </div>

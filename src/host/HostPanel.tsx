@@ -438,7 +438,7 @@ export function HostPanel({ backend, code }: Props) {
             </div>
             <ol className="feed">
               {[...events].reverse().map((e, i) => (
-                <li key={`${e.at}-${i}`} className={`ev ev-${e.type} ${e.role}`}>
+                <li key={`${e.at}-${i}`} className={`ev ev-${e.type} ev-by-${e.role}`}>
                   <span className="ev-t">{fmtElapsed(e.at - scenario.startedAt)}</span>
                   <span className="ev-who">{e.who}</span>
                   <span className="ev-d">{e.detail}</span>
