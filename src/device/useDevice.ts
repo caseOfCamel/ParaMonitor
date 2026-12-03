@@ -41,7 +41,12 @@ export interface Display {
   tempShown: boolean;
 }
 
+export type PowerState = 'off' | 'booting' | 'on';
+export const BOOT_MS = 2500;
+
 export interface DeviceActions {
+  /** ON / power key: off → self-test → on, or on → off. */
+  power(): void;
   analyze(): void;
   charge(): void;
   shock(): void;
@@ -68,6 +73,7 @@ export interface DeviceView {
   device: DeviceState;
   display: Display;
   nibp: NibpState;
+  power: PowerState;
   alarms: AlarmState;
   rhythmAlarm: string | null;
   alarmsSilencedUntil: number;
@@ -100,6 +106,10 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
   const [silencedUntil, setSilencedUntil] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [beat, setBeat] = useState(0);
+  const [power, setPower] = useState<PowerState>('off');
+  const powerRef = useRef<PowerState>('off');
+  const bootTimer = useRef<number | null>(null);
+  powerRef.current = power;
 
   const audio = useMemo(() => new DeviceAudio(), []);
   const engine = useMemo(
@@ -243,7 +253,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
 
   // --- displayed values (visibility applied) ----------------------------------------
   const display: Display = useMemo(() => {
-    if (!scenario || !effective) return EMPTY_DISPLAY;
+    if (!scenario || !effective || power !== 'on') return EMPTY_DISPLAY;
     const v = scenario.visibility;
     const info = rhythmInfo(effective.rhythm);
     const vit = effective.vitals;
@@ -265,7 +275,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
       tempShown: v.temp,
       temp: v.temp ? Math.round(vit.temp * 10) / 10 : null,
     };
-  }, [scenario, effective, device.padsAttached, lead]);
+  }, [scenario, effective, device.padsAttached, lead, power]);
   displayRef.current = display;
 
   // --- QRS beep ----------------------------------------------------------------------
@@ -283,7 +293,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
 
   // --- alarms ------------------------------------------------------------------------
   const alarms = useMemo(() => {
-    if (!scenario) return {};
+    if (!scenario || power !== 'on') return {};
     return checkAlarms(scenario, {
       hr: display.hr,
       spo2: display.spo2,
@@ -291,7 +301,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
       rr: display.rr,
       etco2: display.etco2,
     });
-  }, [scenario, display, nibp.reading]);
+  }, [scenario, display, nibp.reading, power]);
 
   const rhythmAlarm = useMemo(() => {
     if (!effective || !display.ecgLead || !scenario?.alarmsEnabled) return null;
@@ -372,46 +382,89 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
   }, [backend, code, name, log]);
 
   // --- actions --------------------------------------------------------------------------
-  const actions: DeviceActions = useMemo(
-    () => ({
-      analyze: () => dispatch({ type: 'ANALYZE' }),
-      charge: () => dispatch({ type: 'CHARGE' }),
-      shock: () => dispatch({ type: 'SHOCK' }),
-      disarm: () => dispatch({ type: 'DISARM' }),
-      setEnergy: (j) => dispatch({ type: 'SET_ENERGY', joules: j }),
-      stepEnergy: (dir) => {
+  const powerToggle = useCallback(() => {
+    if (bootTimer.current != null) window.clearTimeout(bootTimer.current);
+    bootTimer.current = null;
+    if (powerRef.current === 'off') {
+      audio.unlock();
+      setPower('booting');
+      powerRef.current = 'booting';
+      log({ type: 'power', detail: 'Monitor turned on' });
+      // fresh device each power cycle; energy default depends on the skin
+      const skin = scenarioRef.current?.skin;
+      const fresh = { ...initialDeviceState(backend.serverNow(), skin === 'xseries' ? 120 : defaultEnergy), padsAttached: deviceRef.current.padsAttached };
+      deviceRef.current = fresh;
+      setDevice(fresh);
+      bootTimer.current = window.setTimeout(() => {
+        bootTimer.current = null;
+        setPower('on');
+        powerRef.current = 'on';
+      }, BOOT_MS);
+      return;
+    }
+    // power off: abandon everything in progress
+    if (timerRef.current != null) window.clearTimeout(timerRef.current);
+    timerRef.current = null;
+    nibpTimers.current.forEach((t) => window.clearInterval(t));
+    nibpTimers.current = [];
+    audio.stopAll();
+    audio.setAlarm(false);
+    window.speechSynthesis?.cancel();
+    const off = { ...initialDeviceState(backend.serverNow(), defaultEnergy), padsAttached: deviceRef.current.padsAttached };
+    deviceRef.current = off;
+    setDevice(off);
+    setNibp({ status: 'idle', cuff: 0, reading: null });
+    setPower('off');
+    powerRef.current = 'off';
+    log({ type: 'power', detail: 'Monitor turned off' });
+  }, [audio, backend, defaultEnergy, log]);
+
+  const actions: DeviceActions = useMemo(() => {
+    /** Every key except ON and the pads does nothing while the monitor is off. */
+    const on =
+      <A extends unknown[]>(fn: (...a: A) => void) =>
+      (...a: A) => {
+        if (powerRef.current === 'on') fn(...a);
+      };
+    return {
+      power: powerToggle,
+      analyze: on(() => dispatch({ type: 'ANALYZE' })),
+      charge: on(() => dispatch({ type: 'CHARGE' })),
+      shock: on(() => dispatch({ type: 'SHOCK' })),
+      disarm: on(() => dispatch({ type: 'DISARM' })),
+      setEnergy: on((j: number) => dispatch({ type: 'SET_ENERGY', joules: j })),
+      stepEnergy: on((dir: 1 | -1) => {
         const cur = deviceRef.current.energy;
         const idx = ENERGY_STEPS.findIndex((e) => e >= cur);
         const i = idx < 0 ? ENERGY_STEPS.length - 1 : ENERGY_STEPS[idx] === cur ? idx + dir : dir > 0 ? idx : idx - 1;
         const j = ENERGY_STEPS[Math.min(ENERGY_STEPS.length - 1, Math.max(0, i))];
         dispatch({ type: 'SET_ENERGY', joules: j });
-      },
-      setMode: (m) => dispatch({ type: 'SET_MODE', mode: m }),
+      }),
+      setMode: on((m: DeviceMode) => dispatch({ type: 'SET_MODE', mode: m })),
       togglePads: () => dispatch({ type: 'PADS', attached: !deviceRef.current.padsAttached }),
-      startNibp,
-      cycleLead: () => {
+      startNibp: on(startNibp),
+      cycleLead: on(() => {
         setLead((l) => (l === 'II' ? 'PADS' : 'II'));
         log({ type: 'button', detail: 'Lead changed' });
-      },
+      }),
       toggleMute: () => {
         setMuted((m) => {
           audio.setMuted(!m);
           return !m;
         });
       },
-      silenceAlarms: () => {
+      silenceAlarms: on(() => {
         setSilencedUntil(backend.serverNow() + 120_000);
         audio.setAlarm(false);
         log({ type: 'button', detail: 'Alarms silenced 2 min' });
-      },
+      }),
       unlockAudio: () => audio.unlock(),
-      notAvailable: (label) => {
+      notAvailable: on((label: string) => {
         showToast(`${label}: not available in this simulation`);
         log({ type: 'button', detail: `${label} pressed (not available)` });
-      },
-    }),
-    [dispatch, startNibp, audio, backend, log, showToast],
-  );
+      }),
+    };
+  }, [dispatch, startNibp, audio, backend, log, showToast, powerToggle]);
 
   return {
     ready: loaded && !!scenario,
@@ -422,6 +475,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
     device,
     display,
     nibp,
+    power,
     alarms,
     rhythmAlarm,
     alarmsSilencedUntil: silencedUntil,

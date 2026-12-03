@@ -1,160 +1,249 @@
 import type { DeviceView } from '../device/useDevice';
-import { Channel, Key, Toast, alarmText, clock, dash, elapsed, nibpText, type Palette } from './common';
+import { WaveformStrip } from '../waveform/WaveformStrip';
+import { BootScreen, Key, Toast, alarmText, clock, dash, dateTime, elapsed, nibpText } from './common';
 
-const C: Palette = {
-  ecg: '#3cff5a',
-  spo2: '#35d4ff',
-  nibp: '#ff5a5a',
-  co2: '#ffe14a',
-  temp: '#e6e6e6',
-  text: '#f2f2f2',
+export const XS_W = 1000;
+export const XS_H = 900;
+
+/** Colour conventions of the reference layout. */
+const C = {
+  ecg: '#6fe05a',
+  hr: '#8be04e',
+  nibp: '#2fb0f5',
+  co2: '#ff22b0',
+  spo2: '#f4e81c',
+  temp: '#ffffff',
 };
 
 /**
- * X-series-style skin: landscape colour display, waveforms stacked on the left, numeric
- * tiles on the right, softkeys along the bottom and therapy keys on the right of the case.
- * Generic styling only: no manufacturer logos or artwork.
+ * X-series-style skin, laid out from the reference photo: blue case, light grey bezel,
+ * seven soft keys down the left of the screen, navigation keys on the right, and the
+ * 1-2-3 therapy row (Analyze, Energy Select, Charge, Shock) underneath.
+ * Generic: no manufacturer names or logos.
  */
 export function XSeriesSkin({ view }: { view: DeviceView }) {
-  const { device, display: d } = view;
+  const { device, display: d, power } = view;
   const s = view.scenario!;
+  const on = power === 'on';
   const nibp = nibpText(view);
-  const alarm = view.now > view.alarmsSilencedUntil ? alarmText(view) : null;
-  const silenced = view.now <= view.alarmsSilencedUntil;
-  const modeLabel = device.mode === 'aed' ? 'AED' : 'MANUAL DEFIB';
+  const alarm = on && view.now > view.alarmsSilencedUntil ? alarmText(view) : null;
   const charged = device.phase === 'charged';
+  const etco2Max = Math.max(60, Math.ceil(((view.effective?.vitals.etco2 ?? 40) * 1.2) / 10) * 10);
 
   return (
-    <div className="xs-device">
-      <div className="xs-handle" aria-hidden />
-      <div className="xs-body">
-        <div className="xs-left">
-          <div className="xs-screen screen">
-            {/* status bar */}
-            <div className="xs-status">
-              <span className="xs-mode">{modeLabel}</span>
-              <span className="xs-pt">ADULT</span>
-              <span className="xs-train">TRAINING SIMULATOR</span>
-              <span className="xs-elapsed">⏱ {elapsed(view.now, s.startedAt)}</span>
-              <span>{clock(view.now)}</span>
-              <span className={`xs-audio ${view.muted ? 'off' : ''}`}>{view.muted ? '🔇' : '🔊'}</span>
-              <span className="xs-batt" aria-label="battery">
-                <i />
+    <div className="zx" style={{ width: XS_W, height: XS_H }}>
+      <div className="zx-tab" aria-hidden />
+      <Key view={view} label="Power" onPress={view.actions.power} className={`zx-power ${on ? 'on' : ''}`} title="Power on / off">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+          <path d="M12 3v8" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+          <path d="M6.3 6.8a8 8 0 1 0 11.4 0" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" fill="none" />
+        </svg>
+      </Key>
+
+      <div className="zx-bezel" />
+      <div className="zx-brand">TRAINING SIMULATOR</div>
+
+      {/* soft keys left of the screen */}
+      <div className="zx-softkeys">
+        <Key view={view} label="Lead" onPress={view.actions.cycleLead} className="zx-soft" />
+        <Key view={view} label="12-Lead" functional={false} className="zx-soft" />
+        <Key view={view} label="CO2" functional={false} className="zx-soft" />
+        <Key view={view} label="Drugs" functional={false} className="zx-soft" />
+        <Key view={view} label="Sync" functional={false} className="zx-soft" />
+        <Key view={view} label="NIBP" onPress={view.actions.startNibp} className="zx-soft" />
+        <Key view={view} label="Back" functional={false} className="zx-soft" />
+      </div>
+
+      {/* screen */}
+      <div className="zx-screen screen">
+        {power === 'booting' && <BootScreen className="zx-boot" />}
+        {on && (
+          <>
+            <div className="zx-top">
+              <span className="zx-date">
+                {dateTime(view.now)} &nbsp;{clock(view.now)}
               </span>
+              {alarm ? (
+                <span className="zx-alarm blink">{alarm}</span>
+              ) : (
+                <span className="zx-mode">{device.mode === 'aed' ? 'AED' : 'Adult'}</span>
+              )}
+              <span className="zx-batt">100%</span>
+              <span className="zx-elapsed">{elapsed(view.now, s.startedAt)}</span>
             </div>
-            {alarm && <div className="xs-alarm blink">{alarm}</div>}
-            {!alarm && silenced && <div className="xs-alarm silenced">ALARMS SILENCED</div>}
-            {device.message && <div className={`xs-msg ${charged ? 'charged' : ''}`}>{device.message}</div>}
+            <div className={`zx-msg ${charged ? 'charged' : ''} ${device.message ? 'active' : ''}`}>
+              {device.message || (view.now <= view.alarmsSilencedUntil ? 'ALARMS SILENCED' : '')}
+            </div>
 
-            <div className="xs-main">
-              <div className="xs-waves">
-                <Channel view={view} kind="ecg" color={C.ecg} label={d.ecgLead === 'PADS' ? 'PADS' : 'II'} offText={device.padsAttached ? '' : 'LEADS OFF'} />
-                <Channel view={view} kind="pleth" color={C.spo2} label="SpO2" offText="SpO2 SENSOR OFF" />
-                <Channel view={view} kind="capno" color={C.co2} label="CO2 mmHg" offText="CO2 LINE OFF" />
-                <div className="xs-defib-strip">
-                  <span>
-                    {device.mode === 'aed' ? 'AED' : 'Defib'} <b>{device.energy} J</b>
-                  </span>
-                  <span>Sel. Energy</span>
-                  <span className={`xs-phase ${device.phase}`}>{phaseLabel(view)}</span>
-                  <span>Shocks: {device.shockCount}</span>
-                  <span className={device.padsAttached ? 'ok' : 'warn'}>{device.padsAttached ? 'PADS ON' : 'NO PADS'}</span>
+            <div className="zx-icons">
+              <div className="zx-icon">I, II,<br />III…</div>
+              <div className="zx-icon big">12</div>
+              <div className="zx-icon">CO<sub>2</sub></div>
+              <div className="zx-icon big">✚</div>
+              <div className="zx-icon">SYNC</div>
+              <div className="zx-icon">NIBP</div>
+              <div className="zx-icon big">↩</div>
+            </div>
+
+            <div className="zx-waves">
+              <div className="zx-ch ecg">
+                <div className="zx-ch-label" style={{ color: C.ecg }}>
+                  {d.ecgLead === 'PADS' ? 'PADS' : 'II'} <span>1.0 cm/mV</span>
                 </div>
+                {!d.ecgLead && <div className="zx-off" style={{ color: C.ecg }}>{device.padsAttached ? '' : 'LEAD FAULT'}</div>}
+                <WaveformStrip engine={view.engine} channel="ecg" color={C.ecg} enabled={!!d.ecgLead} range={[-1.5, 2]} lineWidth={1.6} widthMm={100} />
               </div>
-
-              <div className="xs-tiles">
-                <div className={`xs-tile ${view.alarms.hr ? 'alarm' : ''}`} style={{ color: C.ecg }}>
-                  <div className="t-label">
-                    HR <small>bpm</small>
-                    {d.ecgLead && d.hr != null && <span key={view.beat} className="heart">♥</span>}
-                  </div>
-                  <div className="t-value big">{d.hrShown ? dash(d.hr) : '---'}</div>
-                  <div className="t-limits">{s.alarmLimits.hr.high}<br />{s.alarmLimits.hr.low}</div>
+              <div className="zx-ch co2">
+                <div className="zx-ch-label" style={{ color: C.co2 }}>
+                  CO2 <span>0 to {etco2Max} mmHg</span>
                 </div>
-                <div className={`xs-tile ${view.alarms.spo2 ? 'alarm' : ''}`} style={{ color: C.spo2 }}>
-                  <div className="t-label">SpO2 <small>%</small></div>
-                  <div className="t-value big">{d.spo2Shown ? dash(d.spo2) : '---'}</div>
-                  <div className="t-limits">{s.alarmLimits.spo2.low}</div>
+                <div className="zx-scale" style={{ color: C.co2 }}>
+                  <span>{etco2Max}</span>
+                  <span>{etco2Max / 2}</span>
+                  <span>0</span>
                 </div>
-                <div className={`xs-tile ${view.alarms.sys ? 'alarm' : ''}`} style={{ color: C.nibp }}>
-                  <div className="t-label">NIBP <small>mmHg</small></div>
-                  <div className="t-value mid">{nibp.main}</div>
-                  <div className="t-sub">{nibp.sub}</div>
+                {!d.capno && <div className="zx-off" style={{ color: C.co2 }}>CO2 NOT CONNECTED</div>}
+                <WaveformStrip engine={view.engine} channel="capno" color={C.co2} enabled={d.capno} range={[-3, etco2Max]} lineWidth={1.4} fill widthMm={100} />
+              </div>
+              <div className="zx-ch spo2">
+                <div className="zx-ch-label" style={{ color: C.spo2 }}>
+                  SpO2 <span>1 X</span>
                 </div>
-                <div className="xs-tile split" style={{ color: C.co2 }}>
-                  <div className={view.alarms.etco2 ? 'alarm' : ''}>
-                    <div className="t-label">EtCO2</div>
-                    <div className="t-value mid">{d.etco2Shown ? dash(d.etco2) : '---'}</div>
-                  </div>
-                  <div className={view.alarms.rr ? 'alarm' : ''}>
-                    <div className="t-label">RR <small>br/min</small></div>
-                    <div className="t-value mid">{d.rrShown ? dash(d.rr) : '---'}</div>
-                  </div>
-                </div>
-                <div className="xs-tile" style={{ color: C.temp }}>
-                  <div className="t-label">Temp <small>°C</small></div>
-                  <div className="t-value mid">{d.tempShown ? dash(d.temp, 1) : '---'}</div>
-                </div>
+                {!d.pleth && <div className="zx-off" style={{ color: C.spo2 }}>SpO2 NO SENSOR</div>}
+                <WaveformStrip engine={view.engine} channel="pleth" color={C.spo2} enabled={d.pleth} range={[-0.15, 1.4]} lineWidth={1.6} widthMm={100} />
               </div>
             </div>
 
-            <div className="xs-softlabels">
-              <span>Lead</span>
-              <span>NIBP</span>
-              <span>Mode</span>
-              <span>12-Lead</span>
-              <span>Alarms</span>
-              <span>Trends</span>
-              <span>Snapshot</span>
+            <div className="zx-nums">
+              <div className={`zx-num hr ${view.alarms.hr ? 'alarm' : ''}`}>
+                <div className="zx-hdr" style={{ background: C.hr }}>
+                  HR {d.ecgLead && d.hr != null && <span key={view.beat} className="heart">♥</span>}
+                  <small>bpm</small>
+                </div>
+                <div className="zx-val xl" style={{ color: C.hr }}>{d.hrShown ? dash(d.hr) : '---'}</div>
+              </div>
+              <div className={`zx-num nibp ${view.alarms.sys ? 'alarm' : ''}`}>
+                <div className="zx-hdr" style={{ background: C.nibp }}>
+                  NIBP <small>mmHg</small>
+                </div>
+                <div className="zx-nibp" style={{ color: C.nibp }}>
+                  {view.nibp.status === 'measuring' && d.nibpShown ? (
+                    <>
+                      <div className="zx-val lg">{view.nibp.cuff}</div>
+                      <div className="zx-map">cuff</div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="zx-val lg">{nibp.main.split('/')[0]}</div>
+                      <div className="zx-val lg">{nibp.main.split('/')[1]}</div>
+                      <div className="zx-map">{view.nibp.reading && d.nibpShown && view.nibp.status === 'idle' ? `(${view.nibp.reading.map})` : nibp.sub}</div>
+                    </>
+                  )}
+                </div>
+              </div>
+              <div className={`zx-num co2 ${view.alarms.etco2 || view.alarms.rr ? 'alarm' : ''}`}>
+                <div className="zx-hdr" style={{ background: C.co2 }}>
+                  EtCO2 <small>mmHg</small>
+                </div>
+                <div className="zx-val lg" style={{ color: C.co2 }}>{d.etco2Shown ? dash(d.etco2) : '---'}</div>
+                <div className="zx-br" style={{ color: C.co2 }}>
+                  BR <b>{d.rrShown ? dash(d.rr) : '---'}</b>
+                </div>
+              </div>
+              <div className={`zx-num spo2 ${view.alarms.spo2 ? 'alarm' : ''}`}>
+                <div className="zx-hdr dark" style={{ background: C.spo2 }}>
+                  SpO2 <small>%</small>
+                </div>
+                <div className="zx-spo2">
+                  <div className="zx-val lg" style={{ color: C.spo2 }}>{d.spo2Shown ? dash(d.spo2) : '---'}</div>
+                  <div className="zx-bargraph" style={{ borderColor: C.spo2 }}>
+                    <i style={{ height: d.spo2 != null && d.pleth ? `${30 + (view.beat % 2) * 50}%` : 0, background: C.spo2 }} />
+                  </div>
+                </div>
+              </div>
             </div>
-            <Toast text={view.toast} />
-          </div>
 
-          <div className="xs-softkeys">
-            <Key view={view} label="Lead" onPress={view.actions.cycleLead} className="soft" />
-            <Key view={view} label="NIBP" onPress={view.actions.startNibp} className="soft" />
-            <Key view={view} label="Mode" onPress={() => view.actions.setMode(device.mode === 'aed' ? 'manual' : 'aed')} className="soft" title="Toggle AED / Manual" />
-            <Key view={view} label="12-Lead" functional={false} className="soft" />
-            <Key view={view} label="Alarms" onPress={view.actions.silenceAlarms} className="soft" title="Silence alarms 2 min" />
-            <Key view={view} label="Trends" functional={false} className="soft" />
-            <Key view={view} label="Snapshot" functional={false} className="soft" />
-          </div>
-          <div className="xs-navkeys">
-            <Key view={view} label="Home" functional={false} className="nav">⌂</Key>
-            <Key view={view} label="Up" functional={false} className="nav">▲</Key>
-            <Key view={view} label="Select" functional={false} className="nav">●</Key>
-            <Key view={view} label="Down" functional={false} className="nav">▼</Key>
-            <Key view={view} label="Code Marker" functional={false} className="nav wide">Code Marker</Key>
-            <Key view={view} label="Print" functional={false} className="nav wide">Print</Key>
-          </div>
-        </div>
+            <div className="zx-bottom">
+              <div className={`zx-defib ${charged ? 'charged' : ''} ${device.phase === 'charging' ? 'charging' : ''}`}>
+                <span>{device.mode === 'aed' ? 'AED' : 'DEFIB'}</span>
+                <b>{device.chargedEnergy ?? device.energy} J</b>
+              </div>
+              <div className="zx-status">
+                <div className={`zx-phase ${device.phase}`}>{phaseLabel(view)}</div>
+                <div className={device.padsAttached ? 'ok' : 'warn'}>{device.padsAttached ? 'Pads connected' : 'CHECK PADS'}</div>
+              </div>
+              <div className="zx-pbox">
+                <span>Shocks</span>
+                <b>{device.shockCount}</b>
+              </div>
+              <div className="zx-temp">
+                <div className="zx-hdr dark" style={{ background: C.temp }}>
+                  Temp <small>°C</small>
+                </div>
+                <div className="zx-val md">{d.tempShown ? dash(d.temp, 1) : '---'}</div>
+              </div>
+            </div>
+          </>
+        )}
+        <Toast text={on ? view.toast : null} />
+      </div>
 
-        <div className="xs-right">
-          <div className="xs-brandless">TRAINING<br />SIMULATOR</div>
-          <div className="xs-therapy">
-            <Key view={view} label="Pacer" functional={false} className="therapy" />
-            <Key view={view} label="Sync" functional={false} className="therapy" />
-            <Key view={view} label="Analyze" onPress={view.actions.analyze} className="therapy analyze" />
-          </div>
-          <div className="xs-energy">
-            <div className="xs-energy-label">Energy</div>
-            <Key view={view} label="Energy up" onPress={() => view.actions.stepEnergy(1)} className="energy">▲</Key>
-            <div className="xs-energy-val">{device.energy} J</div>
-            <Key view={view} label="Energy down" onPress={() => view.actions.stepEnergy(-1)} className="energy">▼</Key>
-          </div>
-          <Key view={view} label="Charge" onPress={view.actions.charge} className={`charge ${device.phase === 'charging' ? 'busy' : ''}`}>
-            <span className="num">2</span> CHARGE
-          </Key>
-          <Key view={view} label="Shock" onPress={view.actions.shock} className={`shock ${charged ? 'ready' : ''}`}>
-            <span className="num">3</span> ⚡ SHOCK
-          </Key>
-          <Key view={view} label="Disarm" onPress={view.actions.disarm} className="disarm">Disarm</Key>
-          <div className="xs-quick">
-            <Key view={view} label="Alarm Suspend" onPress={view.actions.silenceAlarms} className="quick">🔕</Key>
-            <Key view={view} label="Volume" onPress={view.actions.toggleMute} className="quick">{view.muted ? '🔇' : '🔊'}</Key>
-            <Key view={view} label="Power" functional={false} className="quick power">⏻</Key>
-          </div>
-        </div>
+      {/* right of screen */}
+      <div className="zx-sensor" aria-hidden />
+      <div className="zx-navpanel" />
+      <Key view={view} label="Alarm Silence" onPress={view.actions.silenceAlarms} className="zx-nav nav-alarm" title="Silence alarms 2 min">
+        <span className="zx-glyph">🔕</span>
+      </Key>
+      <Key view={view} label="Home / Display" functional={false} className="zx-nav nav-home" title="Home / Display">
+        <span className="zx-glyph">⌂</span>
+      </Key>
+      <Key view={view} label="Up" functional={false} className="zx-nav nav-up arrow" title="Up">
+        <span className="zx-glyph">↱</span>
+      </Key>
+      <Key view={view} label="Select" functional={false} className="zx-nav nav-sel" title="Select">
+        <span className="zx-glyph">●</span>
+      </Key>
+      <Key view={view} label="Down" functional={false} className="zx-nav nav-down arrow" title="Down">
+        <span className="zx-glyph">↳</span>
+      </Key>
+      <Key view={view} label="Snapshot" functional={false} className="zx-nav nav-snap" title="Snapshot">
+        <span className="zx-glyph">📷</span>
+      </Key>
+      <Key view={view} label="Volume" onPress={view.actions.toggleMute} className="zx-nav nav-vol" title={view.muted ? 'Unmute' : 'Mute'}>
+        <span className="zx-glyph">{view.muted ? '🔇' : '🔊'}</span>
+      </Key>
+
+      {/* lower panel */}
+      <div className="zx-leds" aria-hidden>
+        <span className={`led ${on ? 'on' : ''}`} />
+        <span className="led on" />
+        <span className="zx-led-icons">⏚ &nbsp;⚡</span>
+      </div>
+      <Key view={view} label="Pacer" functional={false} className="zx-pacer">PACER</Key>
+      <div className="zx-tray" />
+      <span className="zx-n n1">1</span>
+      <span className="zx-n n2">2</span>
+      <span className="zx-n n3">3</span>
+      <Key view={view} label="Analyze" onPress={view.actions.analyze} className="zx-analyze">ANALYZE</Key>
+      <div className="zx-energy">
+        <Key view={view} label="Energy up" onPress={() => view.actions.stepEnergy(1)} className="zx-eup">▲</Key>
+        <span>ENERGY<br />SELECT</span>
+        <Key view={view} label="Energy down" onPress={() => view.actions.stepEnergy(-1)} className="zx-edn">▼</Key>
+      </div>
+      <Key view={view} label="Charge" onPress={view.actions.charge} className={`zx-charge ${device.phase === 'charging' ? 'busy' : ''}`}>CHARGE</Key>
+      <span className="zx-shock-label">SHOCK</span>
+      <div className="zx-shock-well" />
+      <Key view={view} label="Shock" onPress={view.actions.shock} className={`zx-shock ${charged ? 'ready' : ''}`}>
+        <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden>
+          <path d="M13 2 5 14h6l-2 8 9-13h-6l1-7z" fill="#fff" />
+        </svg>
+      </Key>
+      <Key view={view} label="Disarm" onPress={view.actions.disarm} className="zx-disarm" title="Disarm">DISARM</Key>
+
+      <div className="zx-grille" aria-hidden>
+        <i />
+        <i />
+        <i />
       </div>
     </div>
   );
@@ -178,6 +267,6 @@ export function phaseLabel(view: DeviceView): string {
     case 'disarmed':
       return 'DISARMED';
     default:
-      return 'READY';
+      return d.mode === 'aed' ? 'AED READY' : 'MANUAL DEFIB';
   }
 }

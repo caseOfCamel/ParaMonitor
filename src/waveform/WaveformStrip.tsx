@@ -13,6 +13,8 @@ export interface StripProps {
   /** Value at the bottom and top of the strip. */
   range: [number, number];
   lineWidth?: number;
+  /** Fill under the trace (capnography on some monitors). */
+  fill?: boolean;
   className?: string;
 }
 
@@ -20,10 +22,10 @@ export interface StripProps {
  * Classic sweep display: the trace is drawn left to right and an erase bar clears the old
  * trace just ahead of the write point. Default 25 mm/s over a ~115 mm wide trace.
  */
-export function WaveformStrip({ engine, channel, color, enabled, widthMm = 115, sweepMmPerSec = 25, range, lineWidth = 2, className }: StripProps) {
+export function WaveformStrip({ engine, channel, color, enabled, widthMm = 115, sweepMmPerSec = 25, range, lineWidth = 2, fill = false, className }: StripProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const cfg = useRef({ color, enabled, range, widthMm, sweepMmPerSec, lineWidth });
-  cfg.current = { color, enabled, range, widthMm, sweepMmPerSec, lineWidth };
+  const cfg = useRef({ color, enabled, range, widthMm, sweepMmPerSec, lineWidth, fill });
+  cfg.current = { color, enabled, range, widthMm, sweepMmPerSec, lineWidth, fill };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -32,22 +34,31 @@ export function WaveformStrip({ engine, channel, color, enabled, widthMm = 115, 
     if (!ctx) return;
     let w = 0;
     let h = 0;
-    let dpr = 1;
+    let ratio = 1;
+    let frame = 0;
     let lastIdx = -1;
     let lastX = 0;
     let lastY = 0;
     let wasEnabled = cfg.current.enabled;
 
+    // Draw in layout pixels; the backing store follows the on-screen size, which can
+    // differ from layout size when the device is CSS-scaled to fit the window.
     const resize = () => {
-      dpr = window.devicePixelRatio || 1;
+      const lw = Math.max(1, canvas.clientWidth);
+      const lh = Math.max(1, canvas.clientHeight);
       const r = canvas.getBoundingClientRect();
-      w = Math.max(1, Math.floor(r.width));
-      h = Math.max(1, Math.floor(r.height));
-      canvas.width = w * dpr;
-      canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const nextRatio = (window.devicePixelRatio || 1) * (r.width > 0 ? r.width / lw : 1);
+      if (lw === w && lh === h && Math.abs(nextRatio - ratio) < 0.01) return;
+      w = lw;
+      h = lh;
+      ratio = nextRatio;
+      canvas.width = Math.round(w * ratio);
+      canvas.height = Math.round(h * ratio);
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       ctx.clearRect(0, 0, w, h);
       lastIdx = -1;
+      lastX = 0;
+      lastY = 0;
     };
     resize();
     const ro = new ResizeObserver(resize);
@@ -56,10 +67,13 @@ export function WaveformStrip({ engine, channel, color, enabled, widthMm = 115, 
     const drawer = {
       draw: (eng: MonitorEngine) => {
         const c = cfg.current;
+        if (++frame % 30 === 0) resize();
         if (!c.enabled) {
           if (wasEnabled) ctx.clearRect(0, 0, w, h);
           wasEnabled = false;
           lastIdx = -1;
+          lastX = 0;
+          lastY = 0;
           return;
         }
         wasEnabled = true;
@@ -94,6 +108,18 @@ export function WaveformStrip({ engine, channel, color, enabled, widthMm = 115, 
           ctx.clearRect(0, 0, eraseTo, h);
         }
 
+        if (c.fill) {
+          ctx.fillStyle = c.color;
+          const base = yOf(c.range[0] < 0 ? 0 : c.range[0]);
+          let px = x0;
+          for (let i = lastIdx + 1; i <= head; i++) {
+            const x = xOf(i);
+            const y = yOf(eng.value(channel, i));
+            const left = x < px ? x : px;
+            ctx.fillRect(left, Math.min(y, base), Math.max(1, x - left), Math.abs(base - y));
+            px = x;
+          }
+        }
         ctx.strokeStyle = c.color;
         ctx.lineWidth = c.lineWidth;
         ctx.lineJoin = 'round';

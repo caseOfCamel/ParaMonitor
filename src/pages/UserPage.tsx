@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SyncBackend } from '../sync';
 import { useDevice } from '../device/useDevice';
-import { XSeriesSkin } from '../skins/XSeriesSkin';
-import { LP15Skin } from '../skins/LP15Skin';
+import { XSeriesSkin, XS_W, XS_H } from '../skins/XSeriesSkin';
+import { LP15Skin, LP_W, LP_H } from '../skins/LP15Skin';
+import { FitToScreen } from '../skins/FitToScreen';
 import { navigate } from '../nav';
 
 const NAME_KEY = 'paramonitor:name';
@@ -37,8 +38,17 @@ export function UserPage({ backend, code }: { backend: SyncBackend; code: string
   return <Device backend={backend} code={code} name={name} />;
 }
 
+/** Lock the page so the device fills the window and nothing scrolls or bounces. */
+function useNoScroll() {
+  useEffect(() => {
+    document.documentElement.classList.add('no-scroll');
+    return () => document.documentElement.classList.remove('no-scroll');
+  }, []);
+}
+
 function Device({ backend, code, name }: { backend: SyncBackend; code: string; name: string }) {
   const view = useDevice(backend, code, name);
+  useNoScroll();
 
   if (view.roomMissing)
     return (
@@ -48,24 +58,35 @@ function Device({ backend, code, name }: { backend: SyncBackend; code: string; n
     );
   if (!view.ready) return <div className="center-msg">Connecting to room {code}…</div>;
 
-  const Skin = view.scenario!.skin === 'lp15' ? LP15Skin : XSeriesSkin;
+  const lp = view.scenario!.skin === 'lp15';
+  const on = view.power === 'on';
   return (
     <div className="learner" onPointerDown={() => view.actions.unlockAudio()}>
       <div className="learner-bar">
         <span className="lb-room">
           Room <b>{code}</b> · {name}
         </span>
+        {view.power === 'off' && <span className="lb-hint">Press {lp ? 'ON' : 'the power button'} to start the monitor</span>}
         <button className={`pads-btn ${view.device.padsAttached ? 'on' : ''}`} onClick={view.actions.togglePads}>
-          {view.device.padsAttached ? '✓ Pads applied' : 'Apply pads'}
+          {view.device.padsAttached ? '✓ Pads on' : 'Apply pads'}
         </button>
-        <span className="lb-mode">Mode: {view.device.mode === 'aed' ? 'AED' : 'Manual'}</span>
+        <button disabled={!on} onClick={() => view.actions.setMode(view.device.mode === 'aed' ? 'manual' : 'aed')} title="Switch AED / manual mode">
+          {view.device.mode === 'aed' ? 'AED mode' : 'Manual mode'}
+        </button>
         <button onClick={view.actions.toggleMute}>{view.muted ? 'Unmute' : 'Mute'}</button>
         <button className="ghost" onClick={() => navigate('/')}>
           Leave
         </button>
       </div>
-      <Skin view={view} />
-      <p className="learner-foot">Training simulator only. Never use on patients.</p>
+      {lp ? (
+        <FitToScreen width={LP_W} height={LP_H}>
+          <LP15Skin view={view} />
+        </FitToScreen>
+      ) : (
+        <FitToScreen width={XS_W} height={XS_H}>
+          <XSeriesSkin view={view} />
+        </FitToScreen>
+      )}
     </div>
   );
 }
