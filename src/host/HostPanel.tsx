@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RHYTHM_LIST, rhythmInfo } from '../shared/rhythms';
-import { ALL_VISIBLE, NONE_VISIBLE, effectiveState, meanArterial } from '../shared/scenario';
+import { ALL_VISIBLE, NONE_VISIBLE, effectiveState } from '../shared/scenario';
 import type { AlarmKey, Conversion, LogEvent, Member, RhythmId, Scenario, ShockDecision, VitalKey, Vitals } from '../shared/types';
 import type { NewEvent, SyncBackend } from '../sync/backend';
 import { downloadText, eventsToCsv, fmtElapsed, timeToFirstShock } from '../log/csv';
 import { JoinQr } from './JoinQr';
+import { Collapsible } from './Collapsible';
 import { PROCEDURES, doneProcedures, visibilityFor, type Procedure } from '../shared/procedures';
 import { BUILT_IN_PRESETS, loadUserPresets, presetFromScenario, saveUserPresets, type Preset } from './presets';
 
@@ -216,189 +217,262 @@ export function HostPanel({ backend, code }: Props) {
       </header>
 
       <div className="host-grid">
-        {/* ------------- column 1: patient ------------- */}
-        <section className="card">
-          <h2>Rhythm</h2>
-          <div className="now-rhythm">
-            Now: <b>{rhythmInfo(eff.rhythm).label}</b>
-            {eff.converted && <span className="badge">converted by shock</span>}
-            {!eff.hasPulse && <span className="badge danger">no pulse</span>}
-          </div>
-          <div className="rhythm-grid">
-            {RHYTHM_LIST.map((r) => (
-              <button key={r.id} className={`rhythm-btn ${eff.rhythm === r.id ? 'on' : ''} ${r.shockable ? 'shockable' : ''}`} onClick={() => setRhythm(r.id)}>
-                {r.short}
+        {/* ------------- column 1: vitals + rhythm ------------- */}
+        <div className="host-col">
+          <section className="card primary-card">
+            <h2>Vitals</h2>
+            <div className="vitals-table">
+              {VITAL_FIELDS.map((f) => (
+                <div className="vital-row" key={f.key}>
+                  <span className="v-label">{f.label}</span>
+                  <input
+                    type="range"
+                    min={f.min}
+                    max={f.max}
+                    step={f.step}
+                    value={staged[f.key]}
+                    onChange={(e) => setStaged({ ...staged, [f.key]: Number(e.target.value) })}
+                  />
+                  <input
+                    type="number"
+                    className="v-num"
+                    min={f.min}
+                    max={f.max}
+                    step={f.step}
+                    value={staged[f.key]}
+                    onChange={(e) => setStaged({ ...staged, [f.key]: Number(e.target.value) })}
+                  />
+                  <span className="v-unit">{f.unit}</span>
+                  <span className="v-live" title="Live value on the monitor">
+                    {f.key === 'temp' ? eff.vitals[f.key].toFixed(1) : Math.round(eff.vitals[f.key])}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="row apply">
+              <button className="primary" onClick={() => applyVitals(0)}>
+                Apply now
               </button>
-            ))}
-          </div>
-          <label className="check">
-            <input type="checkbox" checked={keepHr} onChange={(e) => setKeepHr(e.target.checked)} /> Keep current HR when changing rhythm
-          </label>
-          <div className="row">
-            <label>
-              ECG amplitude <b>{scenario.amplitude.toFixed(1)}×</b>
-              <input type="range" min={0.2} max={2} step={0.1} value={scenario.amplitude} onChange={(e) => write({ amplitude: Number(e.target.value) })} />
+              <button onClick={() => applyVitals(trendSec || 30)}>Trend over</button>
+              <input type="number" min={5} max={600} value={trendSec || 30} onChange={(e) => setTrendSec(Number(e.target.value))} className="v-num" aria-label="Trend seconds" />
+              <span>s</span>
+              <button className="ghost" onClick={() => setStaged(roundVitals(eff.vitals))} title="Reset the sliders to the live values">
+                Reset
+              </button>
+            </div>
+          </section>
+
+          <Collapsible
+            title="Rhythm"
+            summary={
+              <>
+                <b>{rhythmInfo(eff.rhythm).label}</b>
+                {eff.converted && <span className="badge">converted by shock</span>}
+                {!eff.hasPulse && <span className="badge danger">no pulse</span>}
+              </>
+            }
+          >
+            <div className="rhythm-grid">
+              {RHYTHM_LIST.map((r) => (
+                <button key={r.id} className={`rhythm-btn ${eff.rhythm === r.id ? 'on' : ''} ${r.shockable ? 'shockable' : ''}`} onClick={() => setRhythm(r.id)}>
+                  {r.short}
+                </button>
+              ))}
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={keepHr} onChange={(e) => setKeepHr(e.target.checked)} /> Keep current HR when changing rhythm
             </label>
-          </div>
-          <div className="seg">
-            <span>Artifact</span>
-            {(['none', 'cpr', 'motion'] as const).map((a) => (
-              <button
-                key={a}
-                className={scenario.artifact === a ? 'on' : ''}
-                onClick={() => {
-                  write({ artifact: a });
-                  hostLog({ type: 'scenario', detail: `Artifact: ${a}` });
-                }}
-              >
-                {a === 'none' ? 'None' : a === 'cpr' ? 'CPR' : 'Motion'}
-              </button>
-            ))}
-          </div>
-
-          <h2>Vitals</h2>
-          <div className="vitals-table">
-            {VITAL_FIELDS.map((f) => (
-              <div className="vital-row" key={f.key}>
-                <span className="v-label">{f.label}</span>
-                <input
-                  type="range"
-                  min={f.min}
-                  max={f.max}
-                  step={f.step}
-                  value={staged[f.key]}
-                  onChange={(e) => setStaged({ ...staged, [f.key]: Number(e.target.value) })}
-                />
-                <input
-                  type="number"
-                  className="v-num"
-                  min={f.min}
-                  max={f.max}
-                  step={f.step}
-                  value={staged[f.key]}
-                  onChange={(e) => setStaged({ ...staged, [f.key]: Number(e.target.value) })}
-                />
-                <span className="v-unit">{f.unit}</span>
-                <span className="v-live" title="Live value">
-                  {f.key === 'temp' ? eff.vitals[f.key].toFixed(1) : Math.round(eff.vitals[f.key])}
-                </span>
-              </div>
-            ))}
-            <div className="v-map">MAP {meanArterial(staged.sys, staged.dia)} mmHg</div>
-          </div>
-          <div className="row apply">
-            <button className="primary" onClick={() => applyVitals(0)}>
-              Apply now
-            </button>
-            <span>or trend over</span>
-            <input type="number" min={5} max={600} value={trendSec || 30} onChange={(e) => setTrendSec(Number(e.target.value))} className="v-num" />
-            <span>s</span>
-            <button onClick={() => applyVitals(trendSec || 30)}>Start trend</button>
-            <button className="ghost" onClick={() => setStaged(roundVitals(eff.vitals))}>
-              Reset to live
-            </button>
-          </div>
-        </section>
-
-        {/* ------------- column 2: what learners see + defib ------------- */}
-        <section className="card">
-          <h2>Learner device</h2>
-          <div className="seg">
-            <span>Skin</span>
-            <button className={scenario.skin === 'xseries' ? 'on' : ''} onClick={() => write({ skin: 'xseries' })}>
-              X-series style
-            </button>
-            <button className={scenario.skin === 'lp15' ? 'on' : ''} onClick={() => write({ skin: 'lp15' })}>
-              LP15 style
-            </button>
-          </div>
-
-          <h3>
-            Procedures completed
-            <span className="mini">
-              <button onClick={() => setAllProcedures(true)}>All done</button>
-              <button onClick={() => setAllProcedures(false)}>Clear</button>
-            </span>
-          </h3>
-          <p className="hint-line">Tick a step when the learner has done it. Its readings then appear on their monitor.</p>
-          <div className="vis-grid">
-            {PROCEDURES.map((p) => {
-              const isOn = done.includes(p.id);
-              return (
-                <label key={p.id} className={`toggle ${isOn ? 'on' : ''}`}>
-                  <input type="checkbox" checked={isOn} onChange={(e) => setProcedure(p, e.target.checked)} />
-                  <span className="tg-label">{p.label}</span>
-                  <span className="tg-hint">{p.hint}</span>
-                </label>
-              );
-            })}
-          </div>
-
-          <h3>Shock outcome</h3>
-          <div className="seg">
-            <button className={scenario.shockPlan.mode === 'stay' ? 'on' : ''} onClick={() => write({ shockPlan: { ...scenario.shockPlan, mode: 'stay' } })}>
-              Stay in rhythm
-            </button>
-            <button className={scenario.shockPlan.mode === 'convert' ? 'on' : ''} onClick={() => write({ shockPlan: { ...scenario.shockPlan, mode: 'convert' } })}>
-              Convert on shock
-            </button>
-          </div>
-          {scenario.shockPlan.mode === 'convert' && (
             <div className="row">
               <label>
-                to
-                <select
-                  value={scenario.shockPlan.toRhythm}
-                  onChange={(e) => {
-                    const r = e.target.value as RhythmId;
-                    write({ shockPlan: { ...scenario.shockPlan, toRhythm: r, toHr: rhythmInfo(r).defaultHr } });
-                  }}
-                >
-                  {RHYTHM_LIST.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                HR
-                <input
-                  type="number"
-                  className="v-num"
-                  value={scenario.shockPlan.toHr}
-                  onChange={(e) => write({ shockPlan: { ...scenario.shockPlan, toHr: Number(e.target.value) } })}
-                />
+                ECG amplitude <b>{scenario.amplitude.toFixed(1)}×</b>
+                <input type="range" min={0.2} max={2} step={0.1} value={scenario.amplitude} onChange={(e) => write({ amplitude: Number(e.target.value) })} />
               </label>
             </div>
-          )}
+            <div className="seg">
+              <span>Artifact</span>
+              {(['none', 'cpr', 'motion'] as const).map((a) => (
+                <button
+                  key={a}
+                  className={scenario.artifact === a ? 'on' : ''}
+                  onClick={() => {
+                    write({ artifact: a });
+                    hostLog({ type: 'scenario', detail: `Artifact: ${a}` });
+                  }}
+                >
+                  {a === 'none' ? 'None' : a === 'cpr' ? 'CPR' : 'Motion'}
+                </button>
+              ))}
+            </div>
+          </Collapsible>
+        </div>
 
-          <h3>Next Analyze result</h3>
-          <div className="seg">
-            {(['random', 'shock', 'noShock'] as const).map((o) => (
-              <button key={o} className={scenario.shockDecision === o ? 'on' : ''} onClick={() => setDecision(o)}>
-                {o === 'random' ? 'Random' : o === 'shock' ? 'Shock advised' : 'No shock advised'}
+        {/* ------------- column 2: skin, procedures, shock ------------- */}
+        <div className="host-col">
+          <section className="card primary-card">
+            <h2>Learner device skin</h2>
+            <div className="seg big">
+              <button className={scenario.skin === 'xseries' ? 'on' : ''} onClick={() => write({ skin: 'xseries' })}>
+                X-series style
               </button>
-            ))}
-          </div>
-          <p className="hint-line">
-            {scenario.shockDecision === 'random'
-              ? 'Each Analyze randomly gives Shock advised or No shock advised.'
-              : 'Applies to the next Analyze only, then goes back to Random.'}
-          </p>
+              <button className={scenario.skin === 'lp15' ? 'on' : ''} onClick={() => write({ skin: 'lp15' })}>
+                LP15 style
+              </button>
+            </div>
+          </section>
 
-          <h3>Monitor settings</h3>
-          <div className="row">
-            <label>
-              NIBP cycle
-              <input type="number" className="v-num" min={5} max={90} value={scenario.nibpCycleSec} onChange={(e) => write({ nibpCycleSec: Number(e.target.value) })} /> s
-            </label>
-            <label className="check">
-              <input type="checkbox" checked={scenario.alarmsEnabled} onChange={(e) => write({ alarmsEnabled: e.target.checked })} /> Alarms on
-            </label>
-          </div>
-          <details>
-            <summary>Alarm limits</summary>
+          <section className="card primary-card">
+            <h2>
+              Procedures completed
+              <span className="mini">
+                <button onClick={() => setAllProcedures(true)}>All</button>
+                <button onClick={() => setAllProcedures(false)}>None</button>
+              </span>
+            </h2>
+            <div className="vis-grid">
+              {PROCEDURES.map((p) => {
+                const isOn = done.includes(p.id);
+                return (
+                  <label key={p.id} className={`toggle ${isOn ? 'on' : ''}`} title={`Shows: ${p.hint}`}>
+                    <input type="checkbox" checked={isOn} onChange={(e) => setProcedure(p, e.target.checked)} />
+                    <span className="tg-label">{p.label}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="card primary-card">
+            <h2>Shock settings</h2>
+            <div className="field">
+              <span className="field-label">Next Analyze</span>
+              <div className="seg">
+                {(['random', 'shock', 'noShock'] as const).map((o) => (
+                  <button key={o} className={scenario.shockDecision === o ? 'on' : ''} onClick={() => setDecision(o)}>
+                    {o === 'random' ? 'Random' : o === 'shock' ? 'Shock' : 'No shock'}
+                  </button>
+                ))}
+              </div>
+              {scenario.shockDecision !== 'random' && <span className="hint-line">Next Analyze only, then back to Random.</span>}
+            </div>
+            <div className="field">
+              <span className="field-label">After a shock</span>
+              <div className="seg">
+                <button className={scenario.shockPlan.mode === 'stay' ? 'on' : ''} onClick={() => write({ shockPlan: { ...scenario.shockPlan, mode: 'stay' } })}>
+                  Stay in rhythm
+                </button>
+                <button className={scenario.shockPlan.mode === 'convert' ? 'on' : ''} onClick={() => write({ shockPlan: { ...scenario.shockPlan, mode: 'convert' } })}>
+                  Convert
+                </button>
+              </div>
+            </div>
+            {scenario.shockPlan.mode === 'convert' && (
+              <div className="row">
+                <label>
+                  to
+                  <select
+                    value={scenario.shockPlan.toRhythm}
+                    onChange={(e) => {
+                      const r = e.target.value as RhythmId;
+                      write({ shockPlan: { ...scenario.shockPlan, toRhythm: r, toHr: rhythmInfo(r).defaultHr } });
+                    }}
+                  >
+                    {RHYTHM_LIST.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  HR
+                  <input
+                    type="number"
+                    className="v-num"
+                    value={scenario.shockPlan.toHr}
+                    onChange={(e) => write({ shockPlan: { ...scenario.shockPlan, toHr: Number(e.target.value) } })}
+                  />
+                </label>
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* ------------- column 3: learners, log, secondary settings ------------- */}
+        <div className="host-col">
+          <section className="card">
+            <h2>
+              Learners
+              <span className="muted">{memberList.filter(([, m]) => m.online).length} online</span>
+            </h2>
+            <ul className="members">
+              {memberList.length === 0 && <li className="muted">No one has joined yet.</li>}
+              {memberList.map(([uid, m]) => (
+                <li key={uid}>
+                  <span className={`dot ${m.online ? 'on' : ''}`} /> {m.name}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <Collapsible
+            title="Event log"
+            defaultOpen
+            summary={
+              <span className="muted">
+                {shocks} shock{shocks === 1 ? '' : 's'} · first {ttfs == null ? '—' : fmtElapsed(ttfs)}
+              </span>
+            }
+          >
+            <div className="row">
+              <button className="primary" onClick={() => downloadText(`paramonitor-${code}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`, eventsToCsv(events, scenario.startedAt))}>
+                Export CSV
+              </button>
+              <button
+                className="ghost"
+                onClick={() => {
+                  if (window.confirm('Clear the event log for this room?')) void backend.clearEvents(code);
+                }}
+              >
+                Clear log
+              </button>
+            </div>
+            <ol className="feed">
+              {[...events].reverse().map((e, i) => (
+                <li key={`${e.at}-${i}`} className={`ev ev-${e.type} ${e.role}`}>
+                  <span className="ev-t">{fmtElapsed(e.at - scenario.startedAt)}</span>
+                  <span className="ev-who">{e.who}</span>
+                  <span className="ev-d">{e.detail}</span>
+                </li>
+              ))}
+            </ol>
+          </Collapsible>
+
+          <Collapsible title="Scenario presets" summary={<span className="muted">{BUILT_IN_PRESETS.length + userPresets.length} saved</span>}>
+            <div className="presets">
+              {[...BUILT_IN_PRESETS, ...userPresets].map((p) => (
+                <div key={p.id} className="preset">
+                  <button onClick={() => loadPreset(p)}>{p.name}</button>
+                  {!p.builtIn && (
+                    <button className="ghost" title="Delete preset" onClick={() => deletePreset(p.id)}>
+                      ✕
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <button onClick={savePreset}>Save current as preset</button>
+          </Collapsible>
+
+          <Collapsible title="Monitor & alarm settings" summary={<span className="muted">alarms {scenario.alarmsEnabled ? 'on' : 'off'}</span>}>
+            <div className="row">
+              <label>
+                NIBP cycle
+                <input type="number" className="v-num" min={5} max={90} value={scenario.nibpCycleSec} onChange={(e) => write({ nibpCycleSec: Number(e.target.value) })} /> s
+              </label>
+              <label className="check">
+                <input type="checkbox" checked={scenario.alarmsEnabled} onChange={(e) => write({ alarmsEnabled: e.target.checked })} /> Alarms on
+              </label>
+            </div>
             <div className="limits">
               {ALARM_FIELDS.map((f) => (
                 <div key={f.key} className="limit-row">
@@ -419,70 +493,8 @@ export function HostPanel({ backend, code }: Props) {
                 </div>
               ))}
             </div>
-          </details>
-
-          <h3>Presets</h3>
-          <div className="presets">
-            {[...BUILT_IN_PRESETS, ...userPresets].map((p) => (
-              <div key={p.id} className="preset">
-                <button onClick={() => loadPreset(p)}>{p.name}</button>
-                {!p.builtIn && (
-                  <button className="ghost" title="Delete preset" onClick={() => deletePreset(p.id)}>
-                    ✕
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-          <button onClick={savePreset}>Save current as preset</button>
-        </section>
-
-        {/* ------------- column 3: learners + log ------------- */}
-        <section className="card">
-          <h2>Learners ({memberList.filter(([, m]) => m.online).length} online)</h2>
-          <ul className="members">
-            {memberList.length === 0 && <li className="muted">No one has joined yet. Share code {code}.</li>}
-            {memberList.map(([uid, m]) => (
-              <li key={uid}>
-                <span className={`dot ${m.online ? 'on' : ''}`} /> {m.name}
-              </li>
-            ))}
-          </ul>
-
-          <h2>Event log</h2>
-          <div className="stats">
-            <div>
-              <span>Time to first shock</span>
-              <b>{ttfs == null ? '—' : fmtElapsed(ttfs)}</b>
-            </div>
-            <div>
-              <span>Shocks</span>
-              <b>{shocks}</b>
-            </div>
-          </div>
-          <div className="row">
-            <button className="primary" onClick={() => downloadText(`paramonitor-${code}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`, eventsToCsv(events, scenario.startedAt))}>
-              Export CSV
-            </button>
-            <button
-              className="ghost"
-              onClick={() => {
-                if (window.confirm('Clear the event log for this room?')) void backend.clearEvents(code);
-              }}
-            >
-              Clear log
-            </button>
-          </div>
-          <ol className="feed">
-            {[...events].reverse().map((e, i) => (
-              <li key={`${e.at}-${i}`} className={`ev ev-${e.type} ${e.role}`}>
-                <span className="ev-t">{fmtElapsed(e.at - scenario.startedAt)}</span>
-                <span className="ev-who">{e.who}</span>
-                <span className="ev-d">{e.detail}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
+          </Collapsible>
+        </div>
       </div>
     </div>
   );
