@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RHYTHM_LIST, rhythmInfo } from '../shared/rhythms';
 import { ALL_VISIBLE, NONE_VISIBLE, effectiveState, meanArterial } from '../shared/scenario';
-import type { AlarmKey, Conversion, LogEvent, Member, RhythmId, Scenario, VisibilityKey, VitalKey, Vitals } from '../shared/types';
+import type { AlarmKey, Conversion, LogEvent, Member, RhythmId, Scenario, ShockDecision, VitalKey, Vitals } from '../shared/types';
 import type { NewEvent, SyncBackend } from '../sync/backend';
 import { downloadText, eventsToCsv, fmtElapsed, timeToFirstShock } from '../log/csv';
 import { JoinQr } from './JoinQr';
+import { PROCEDURES, doneProcedures, visibilityFor, type Procedure } from '../shared/procedures';
 import { BUILT_IN_PRESETS, loadUserPresets, presetFromScenario, saveUserPresets, type Preset } from './presets';
 
 interface Props {
@@ -20,18 +21,6 @@ const VITAL_FIELDS: { key: VitalKey; label: string; unit: string; min: number; m
   { key: 'rr', label: 'Resp rate', unit: '/min', min: 0, max: 60, step: 1 },
   { key: 'etco2', label: 'EtCO2', unit: 'mmHg', min: 0, max: 100, step: 1 },
   { key: 'temp', label: 'Temp', unit: '°C', min: 30, max: 43, step: 0.1 },
-];
-
-const VIS_FIELDS: { key: VisibilityKey; label: string; hint: string }[] = [
-  { key: 'ecg', label: '3-lead ECG', hint: 'Leads attached' },
-  { key: 'hr', label: 'HR numeric', hint: '' },
-  { key: 'spo2', label: 'SpO2 numeric', hint: 'Probe on' },
-  { key: 'pleth', label: 'Pleth wave', hint: '' },
-  { key: 'nibp', label: 'NIBP', hint: 'Cuff on' },
-  { key: 'etco2', label: 'EtCO2 numeric', hint: 'Line attached' },
-  { key: 'capno', label: 'Capnography wave', hint: '' },
-  { key: 'rr', label: 'RR numeric', hint: '' },
-  { key: 'temp', label: 'Temp', hint: 'Probe on' },
 ];
 
 const ALARM_FIELDS: { key: AlarmKey; label: string }[] = [
@@ -67,6 +56,18 @@ export function HostPanel({ backend, code }: Props) {
   }), [backend, code]);
   useEffect(() => backend.subscribeMembers(code, setMembers), [backend, code]);
   useEffect(() => backend.subscribeEvents(code, setEvents), [backend, code]);
+
+  // A one-off Shock / No shock pick goes back to Random once a learner's analysis has used it.
+  useEffect(() => {
+    const s = scenarioRef.current;
+    if (!s || s.shockDecision === 'random') return;
+    const used = events.some((e) => e.type === 'analysis' && e.at > s.shockDecisionSetAt && !/motion/i.test(e.detail));
+    if (used) {
+      const next = { ...s, shockDecision: 'random' as const, shockDecisionSetAt: backend.serverNow() };
+      setScenario(next);
+      void backend.writeScenario(code, next);
+    }
+  }, [events, backend, code]);
   useEffect(() => {
     const id = window.setInterval(() => setNow(backend.serverNow()), 500);
     return () => window.clearInterval(id);
@@ -123,14 +124,21 @@ export function HostPanel({ backend, code }: Props) {
     });
   };
 
-  const setVis = (k: VisibilityKey, on: boolean) => {
-    write({ visibility: { ...scenario.visibility, [k]: on } });
-    hostLog({ type: 'visibility', detail: `${VIS_FIELDS.find((f) => f.key === k)?.label} ${on ? 'shown' : 'hidden'}` });
+  const done = doneProcedures(scenario.visibility);
+  const setProcedure = (p: Procedure, on: boolean) => {
+    const next = on ? [...done, p.id] : done.filter((d) => d !== p.id);
+    write({ visibility: visibilityFor(next) });
+    hostLog({ type: 'visibility', detail: `${p.label}: ${on ? 'yes' : 'removed'}` });
   };
 
-  const setAllVis = (on: boolean) => {
+  const setAllProcedures = (on: boolean) => {
     write({ visibility: on ? { ...ALL_VISIBLE } : { ...NONE_VISIBLE } });
-    hostLog({ type: 'visibility', detail: on ? 'All parameters shown' : 'All parameters hidden' });
+    hostLog({ type: 'visibility', detail: on ? 'All sensors attached' : 'All sensors removed' });
+  };
+
+  const setDecision = (d: ShockDecision) => {
+    write({ shockDecision: d, shockDecisionSetAt: backend.serverNow() });
+    hostLog({ type: 'scenario', detail: `Next analysis: ${d === 'random' ? 'random' : d === 'shock' ? 'shock advised' : 'no shock advised'}` });
   };
 
   const loadPreset = (p: Preset) => {
@@ -306,20 +314,24 @@ export function HostPanel({ backend, code }: Props) {
           </div>
 
           <h3>
-            What learners can see
+            Procedures completed
             <span className="mini">
-              <button onClick={() => setAllVis(true)}>Show all</button>
-              <button onClick={() => setAllVis(false)}>Hide all</button>
+              <button onClick={() => setAllProcedures(true)}>All done</button>
+              <button onClick={() => setAllProcedures(false)}>Clear</button>
             </span>
           </h3>
+          <p className="hint-line">Tick a step when the learner has done it. Its readings then appear on their monitor.</p>
           <div className="vis-grid">
-            {VIS_FIELDS.map((f) => (
-              <label key={f.key} className={`toggle ${scenario.visibility[f.key] ? 'on' : ''}`}>
-                <input type="checkbox" checked={scenario.visibility[f.key]} onChange={(e) => setVis(f.key, e.target.checked)} />
-                <span className="tg-label">{f.label}</span>
-                {f.hint && <span className="tg-hint">{f.hint}</span>}
-              </label>
-            ))}
+            {PROCEDURES.map((p) => {
+              const isOn = done.includes(p.id);
+              return (
+                <label key={p.id} className={`toggle ${isOn ? 'on' : ''}`}>
+                  <input type="checkbox" checked={isOn} onChange={(e) => setProcedure(p, e.target.checked)} />
+                  <span className="tg-label">{p.label}</span>
+                  <span className="tg-hint">{p.hint}</span>
+                </label>
+              );
+            })}
           </div>
 
           <h3>Shock outcome</h3>
@@ -361,14 +373,19 @@ export function HostPanel({ backend, code }: Props) {
             </div>
           )}
 
-          <h3>Analysis result</h3>
+          <h3>Next Analyze result</h3>
           <div className="seg">
-            {(['auto', 'shock', 'noShock'] as const).map((o) => (
-              <button key={o} className={scenario.analysisOverride === o ? 'on' : ''} onClick={() => write({ analysisOverride: o })}>
-                {o === 'auto' ? 'Follow rhythm' : o === 'shock' ? 'Always shock' : 'Never shock'}
+            {(['random', 'shock', 'noShock'] as const).map((o) => (
+              <button key={o} className={scenario.shockDecision === o ? 'on' : ''} onClick={() => setDecision(o)}>
+                {o === 'random' ? 'Random' : o === 'shock' ? 'Shock advised' : 'No shock advised'}
               </button>
             ))}
           </div>
+          <p className="hint-line">
+            {scenario.shockDecision === 'random'
+              ? 'Each Analyze randomly gives Shock advised or No shock advised.'
+              : 'Applies to the next Analyze only, then goes back to Random.'}
+          </p>
 
           <h3>Monitor settings</h3>
           <div className="row">

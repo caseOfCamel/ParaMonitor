@@ -1,20 +1,26 @@
 import { rhythmInfo } from '../shared/rhythms';
-import type { AnalysisOverride, Artifact, RhythmId } from '../shared/types';
+import type { Artifact, RhythmId, ShockDecision } from '../shared/types';
 
 export type AnalysisResult = 'shock' | 'noShock' | 'motion';
 
 /**
- * What an AED analysis algorithm reports for a rhythm.
- * - VF and pulseless VT are shockable.
- * - VT *with* a pulse is also reported shockable: the algorithm cannot feel a pulse.
- *   (Teaching point: only analyse a pulseless patient.)
+ * The result of an Analyze.
  * - CPR / motion artifact during analysis aborts with "motion detected".
- * - The Host override wins over everything except motion.
+ * - 'random' (the default) is a coin flip, so learners cannot predict the advisory.
+ * - 'shock' / 'noShock' are the instructor's pick for the next analysis.
  */
-export function analyzeRhythm(rhythm: RhythmId, override: AnalysisOverride = 'auto', artifact: Artifact = 'none'): AnalysisResult {
+export function analyzeDecision(decision: ShockDecision = 'random', artifact: Artifact = 'none', rand: () => number = Math.random): AnalysisResult {
   if (artifact !== 'none') return 'motion';
-  if (override === 'shock') return 'shock';
-  if (override === 'noShock') return 'noShock';
+  if (decision === 'shock') return 'shock';
+  if (decision === 'noShock') return 'noShock';
+  return rand() < 0.5 ? 'shock' : 'noShock';
+}
+
+/**
+ * What a real AED algorithm would advise for a rhythm (VF, pulseless VT and VT with a pulse
+ * are shockable). Not used for the advisory right now; kept for a future "follow rhythm" option.
+ */
+export function rhythmAdvisory(rhythm: RhythmId): AnalysisResult {
   return rhythmInfo(rhythm).shockable ? 'shock' : 'noShock';
 }
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { analyzeRhythm, chargeTimeMs } from '../engine/analysis';
+import { analyzeDecision, chargeTimeMs } from '../engine/analysis';
 import { initialDeviceState, reduce, type DeviceEvent, type DeviceMode, type DeviceState, type Effect } from '../engine/deviceMachine';
 import { DeviceAudio } from '../audio/audio';
 import { rhythmInfo } from '../shared/rhythms';
@@ -191,8 +191,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
         analyze: () => {
           const s = scenarioRef.current;
           if (!s) return 'noShock';
-          const eff = effectiveState(s, conversionRef.current, backend.serverNow());
-          return analyzeRhythm(eff.rhythm, s.analysisOverride, s.artifact);
+          return analyzeDecision(s.shockDecision, s.artifact);
         },
       });
       deviceRef.current = r.state;
@@ -262,7 +261,8 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
     return {
       ecgLead,
       hrShown: v.hr,
-      hr: v.hr && info.countable ? Math.round(vit.hr) : null,
+      // HR comes from the ECG when there is one, otherwise it is the pulse rate from the SpO2 probe.
+      hr: !v.hr ? null : ecgLead ? (info.countable ? Math.round(vit.hr) : null) : perfusing ? Math.round(vit.hr) : null,
       spo2Shown: v.spo2,
       spo2: v.spo2 && perfusing ? Math.round(vit.spo2) : null,
       pleth: v.pleth,

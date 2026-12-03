@@ -478,7 +478,7 @@ html.no-scroll body {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 8px 10px;
+  padding: 8px 34px 8px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #13171c;
@@ -687,4 +687,10 @@ details summary {
   background: #eee;
   color: #111;
   border-color: #ccc;
+}
+
+.hint-line {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
 }

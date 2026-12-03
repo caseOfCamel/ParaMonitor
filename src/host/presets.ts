@@ -1,10 +1,11 @@
+import { visibilityFor } from '../shared/procedures';
 import { ALL_VISIBLE, NONE_VISIBLE } from '../shared/scenario';
 import type { Scenario } from '../shared/types';
 
 /** The parts of a scenario a preset stores (no timestamps). */
 export type PresetBody = Pick<
   Scenario,
-  'rhythm' | 'amplitude' | 'artifact' | 'vitals' | 'visibility' | 'shockPlan' | 'analysisOverride' | 'nibpCycleSec' | 'alarmsEnabled'
+  'rhythm' | 'amplitude' | 'artifact' | 'vitals' | 'visibility' | 'shockPlan' | 'shockDecision' | 'nibpCycleSec' | 'alarmsEnabled'
 >;
 
 export interface Preset {
@@ -24,7 +25,7 @@ export const BUILT_IN_PRESETS: Preset[] = [
       vitals: { hr: 76, spo2: 98, sys: 122, dia: 78, rr: 14, etco2: 37, temp: 36.8 },
       visibility: { ...ALL_VISIBLE },
       shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 80 },
-      analysisOverride: 'auto', nibpCycleSec: 25, alarmsEnabled: true,
+      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
     },
   },
   {
@@ -36,7 +37,7 @@ export const BUILT_IN_PRESETS: Preset[] = [
       vitals: { hr: 0, spo2: 70, sys: 0, dia: 0, rr: 0, etco2: 14, temp: 36.2 },
       visibility: { ...NONE_VISIBLE },
       shockPlan: { mode: 'convert', toRhythm: 'nsr', toHr: 96 },
-      analysisOverride: 'auto', nibpCycleSec: 25, alarmsEnabled: true,
+      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
     },
   },
   {
@@ -46,9 +47,9 @@ export const BUILT_IN_PRESETS: Preset[] = [
     body: {
       rhythm: 'vt_pulseless', amplitude: 1, artifact: 'none',
       vitals: { hr: 190, spo2: 75, sys: 0, dia: 0, rr: 0, etco2: 16, temp: 36.5 },
-      visibility: { ...NONE_VISIBLE, ecg: true },
+      visibility: visibilityFor(['leads']),
       shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 90 },
-      analysisOverride: 'auto', nibpCycleSec: 25, alarmsEnabled: true,
+      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
     },
   },
   {
@@ -58,9 +59,9 @@ export const BUILT_IN_PRESETS: Preset[] = [
     body: {
       rhythm: 'sinus_brady', amplitude: 1, artifact: 'none',
       vitals: { hr: 38, spo2: 93, sys: 78, dia: 44, rr: 18, etco2: 34, temp: 36.4 },
-      visibility: { ...ALL_VISIBLE, spo2: false, pleth: false, etco2: false, capno: false },
+      visibility: visibilityFor(['leads', 'cuff', 'temp']),
       shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 80 },
-      analysisOverride: 'auto', nibpCycleSec: 25, alarmsEnabled: true,
+      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
     },
   },
   {
@@ -72,7 +73,7 @@ export const BUILT_IN_PRESETS: Preset[] = [
       vitals: { hr: 196, spo2: 97, sys: 112, dia: 72, rr: 20, etco2: 33, temp: 36.9 },
       visibility: { ...ALL_VISIBLE },
       shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 90 },
-      analysisOverride: 'auto', nibpCycleSec: 25, alarmsEnabled: true,
+      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
     },
   },
   {
@@ -84,7 +85,7 @@ export const BUILT_IN_PRESETS: Preset[] = [
       vitals: { hr: 148, spo2: 94, sys: 86, dia: 52, rr: 22, etco2: 32, temp: 37.1 },
       visibility: { ...ALL_VISIBLE },
       shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 90 },
-      analysisOverride: 'auto', nibpCycleSec: 25, alarmsEnabled: true,
+      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
     },
   },
   {
@@ -94,9 +95,9 @@ export const BUILT_IN_PRESETS: Preset[] = [
     body: {
       rhythm: 'asystole', amplitude: 1, artifact: 'cpr',
       vitals: { hr: 0, spo2: 60, sys: 0, dia: 0, rr: 10, etco2: 12, temp: 35.9 },
-      visibility: { ...NONE_VISIBLE, ecg: true, etco2: true, capno: true, rr: true },
+      visibility: visibilityFor(['leads', 'etco2']),
       shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 80 },
-      analysisOverride: 'auto', nibpCycleSec: 25, alarmsEnabled: true,
+      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
     },
   },
   {
@@ -106,9 +107,9 @@ export const BUILT_IN_PRESETS: Preset[] = [
     body: {
       rhythm: 'pea', amplitude: 0.8, artifact: 'none',
       vitals: { hr: 54, spo2: 65, sys: 0, dia: 0, rr: 0, etco2: 15, temp: 36.0 },
-      visibility: { ...NONE_VISIBLE, ecg: true, hr: true },
+      visibility: visibilityFor(['leads']),
       shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 80 },
-      analysisOverride: 'auto', nibpCycleSec: 25, alarmsEnabled: true,
+      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
     },
   },
 ];
@@ -138,7 +139,7 @@ export function presetFromScenario(name: string, s: Scenario): Preset {
       vitals: { ...s.vitals },
       visibility: { ...s.visibility },
       shockPlan: { ...s.shockPlan },
-      analysisOverride: s.analysisOverride,
+      shockDecision: 'random',
       nibpCycleSec: s.nibpCycleSec,
       alarmsEnabled: s.alarmsEnabled,
     },

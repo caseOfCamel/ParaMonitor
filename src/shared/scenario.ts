@@ -25,7 +25,8 @@ export function defaultScenario(now: number): Scenario {
     trendDurationMs: 0,
     visibility: { ...ALL_VISIBLE },
     shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 84 },
-    analysisOverride: 'auto',
+    shockDecision: 'random',
+    shockDecisionSetAt: now,
     nibpCycleSec: 25,
     alarmsEnabled: true,
     alarmLimits: {
@@ -43,9 +44,12 @@ export function defaultScenario(now: number): Scenario {
 export function normalizeScenario(raw: Partial<Scenario> | null | undefined, now: number): Scenario {
   const d = defaultScenario(now);
   if (!raw) return d;
+  const { analysisOverride: _legacy, ...rest } = raw as Partial<Scenario> & { analysisOverride?: unknown };
+  void _legacy;
   return {
     ...d,
-    ...raw,
+    ...rest,
+    shockDecision: rest.shockDecision === 'shock' || rest.shockDecision === 'noShock' ? rest.shockDecision : 'random',
     vitals: { ...d.vitals, ...raw.vitals },
     vitalsFrom: { ...d.vitalsFrom, ...(raw.vitalsFrom ?? raw.vitals) },
     visibility: { ...d.visibility, ...raw.visibility },
