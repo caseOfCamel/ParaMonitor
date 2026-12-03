@@ -115,4 +115,24 @@ export function nibpText(view: DeviceView) {
   return { main: `${n.reading.sys}/${n.reading.dia}`, sub: `(${n.reading.map})  ${ageMin < 1 ? 'now' : `${ageMin} min`}` };
 }
 
+/** Shown while the monitor runs its power-on self-test. */
+export function BootScreen({ className = '' }: { className?: string }) {
+  return (
+    <div className={`boot ${className}`}>
+      <div className="boot-title">TRAINING SIMULATOR</div>
+      <div className="boot-sub">Self-test in progress…</div>
+      <div className="boot-bar">
+        <i />
+      </div>
+      <div className="boot-foot">Not for clinical use</div>
+    </div>
+  );
+}
+
+export function dateTime(now: number) {
+  const d = new Date(now);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getMonth() + 1)}/${p(d.getDate())}/${d.getFullYear()}`;
+}
+
 export const TRAINING_LABEL = 'TRAINING SIMULATOR — NOT FOR CLINICAL USE';

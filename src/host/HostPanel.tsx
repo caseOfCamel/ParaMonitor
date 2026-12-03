@@ -4,6 +4,7 @@ import { ALL_VISIBLE, NONE_VISIBLE, effectiveState, meanArterial } from '../shar
 import type { AlarmKey, Conversion, LogEvent, Member, RhythmId, Scenario, VisibilityKey, VitalKey, Vitals } from '../shared/types';
 import type { NewEvent, SyncBackend } from '../sync/backend';
 import { downloadText, eventsToCsv, fmtElapsed, timeToFirstShock } from '../log/csv';
+import { JoinQr } from './JoinQr';
 import { BUILT_IN_PRESETS, loadUserPresets, presetFromScenario, saveUserPresets, type Preset } from './presets';
 
 interface Props {
@@ -183,6 +184,7 @@ export function HostPanel({ backend, code }: Props) {
           <span>Room code</span>
           <b>{code}</b>
         </div>
+        <JoinQr url={joinUrl} code={code} />
         <div className="host-join">
           <input readOnly value={joinUrl} onFocus={(e) => e.currentTarget.select()} />
           <button

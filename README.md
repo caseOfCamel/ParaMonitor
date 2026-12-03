@@ -66,16 +66,22 @@ tabs of the same browser only. That is handy for trying it out and for developme
 
 ## Using it in class
 
-1. Instructor opens the site and clicks **Host a session**. A room code appears at the top.
-2. Learners open the same site, enter the code and their name. Each learner device gets its own
-   simulated monitor. Everyone sees the same patient.
-3. Pick a preset (e.g. *VF arrest → ROSC after shock*) or set the rhythm and vitals by hand.
-4. Use **What learners can see** to reveal parameters as students attach sensors. Hidden
+1. Instructor opens the site and clicks **Host a session**. A room code and a QR code appear at
+   the top. Click the QR code to show it full screen on a projector.
+2. Learners scan the QR code (or open the site and type the code) and enter their name. Each
+   learner device gets its own simulated monitor, scaled to fill the screen with no scrolling.
+   Everyone sees the same patient.
+3. The monitor starts **off**. Learners press the power key (green button on top of the
+   X-series-style case, **ON** on the LP15-style case). After a short self-test the screen comes on.
+   While it is off, every other key does nothing.
+4. Pick a preset (e.g. *VF arrest → ROSC after shock*) or set the rhythm and vitals by hand.
+5. Use **What learners can see** to reveal parameters as students attach sensors. Hidden
    parameters show dashes or "LEADS OFF", like a monitor with nothing connected.
-5. Learners press **Apply pads** in the bar above the device before analyzing or charging.
+6. Learners press **Apply pads** in the bar above the device (or tap the cable connector on the
+   LP15-style case) before analyzing or charging.
    With pads on, the ECG shows through the pads even if 3-lead is hidden.
-6. Restart the **Scenario clock** when the case begins. Time to first shock is measured from it.
-7. **Export CSV** at the end for debriefing.
+7. Restart the **Scenario clock** when the case begins. Time to first shock is measured from it.
+8. **Export CSV** at the end for debriefing.
 
 Learners who lose connection can reload the page. Their name is remembered and they rejoin the
 same room automatically.
