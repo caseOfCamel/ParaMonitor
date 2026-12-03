@@ -1,5 +1,5 @@
 import { rhythmInfo } from '../shared/rhythms';
-import type { Artifact, RhythmId } from '../shared/types';
+import type { Artifact, CapnoShape, RhythmId } from '../shared/types';
 
 /**
  * Generates ECG (mV), pleth (0..~1.3) and capnography (mmHg) for one simulated patient.
@@ -15,6 +15,7 @@ export interface SynthParams {
   rr: number;
   etco2: number;
   spo2: number;
+  capnoShape?: CapnoShape;
 }
 
 export interface Sample {
@@ -194,7 +195,7 @@ export class PatientSynth {
     let capno = 0;
     if (p.rr > 0) {
       this.breathPhase = (this.breathPhase + dtStep * (p.rr / 60)) % 1;
-      capno = capnoAt(this.breathPhase, p.etco2);
+      capno = capnoAt(this.breathPhase, p.etco2, p.capnoShape);
     }
     if (p.artifact === 'cpr') capno += Math.sin(this.cprPhase * TWO_PI) * 1.5 * (capno > 2 ? 1 : 0);
 
@@ -229,9 +230,21 @@ export class PatientSynth {
   }
 }
 
-/** Capnogram for one breath cycle (phase 0..1). Expiration first, then inspiration. */
-export function capnoAt(phase: number, etco2: number): number {
+/**
+ * Capnogram for one breath cycle (phase 0..1). Expiration first, then inspiration.
+ * 'normal': fast upstroke and a flat plateau. 'bronchospasm': slow, curved upstroke with no plateau
+ * (the "shark fin" of asthma / COPD), still reaching EtCO2 at end-expiration.
+ */
+export function capnoAt(phase: number, etco2: number, shape: CapnoShape = 'normal'): number {
   const expEnd = 0.55;
+  if (shape === 'bronchospasm') {
+    if (phase < expEnd) {
+      const x = phase / expEnd;
+      return etco2 * ((1 - Math.exp(-3.2 * x)) / (1 - Math.exp(-3.2)));
+    }
+    if (phase < expEnd + 0.05) return etco2 * (1 - smoothstep((phase - expEnd) / 0.05));
+    return 0;
+  }
   if (phase < 0.06) return etco2 * 0.9 * smoothstep(phase / 0.06);
   if (phase < expEnd) return etco2 * (0.9 + 0.1 * ((phase - 0.06) / (expEnd - 0.06)));
   if (phase < expEnd + 0.05) return etco2 * (1 - smoothstep((phase - expEnd) / 0.05));

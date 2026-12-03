@@ -1,116 +1,113 @@
-import { visibilityFor } from '../shared/procedures';
-import { ALL_VISIBLE, NONE_VISIBLE } from '../shared/scenario';
 import type { Scenario } from '../shared/types';
 
-/** The parts of a scenario a preset stores (no timestamps). */
+/**
+ * The parts of a scenario a preset stores (no timestamps).
+ * `visibility` is optional: built-in presets leave "Procedures completed" alone, so learners
+ * still have to attach each sensor when the instructor switches scenarios.
+ */
 export type PresetBody = Pick<
   Scenario,
-  'rhythm' | 'amplitude' | 'artifact' | 'vitals' | 'visibility' | 'shockPlan' | 'shockDecision' | 'nibpCycleSec' | 'alarmsEnabled'
->;
+  'rhythm' | 'amplitude' | 'artifact' | 'capnoShape' | 'vitals' | 'shockPlan' | 'shockDecision' | 'nibpCycleSec' | 'alarmsEnabled'
+> & { visibility?: Scenario['visibility'] };
 
 export interface Preset {
   id: string;
   name: string;
   builtIn?: boolean;
+  /** One line for the instructor: what the numbers represent. */
+  note?: string;
   body: PresetBody;
 }
 
+const base = {
+  amplitude: 1,
+  artifact: 'none',
+  capnoShape: 'normal',
+  shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 90 },
+  shockDecision: 'random',
+  nibpCycleSec: 25,
+  alarmsEnabled: true,
+} as const satisfies Partial<PresetBody>;
+
+/** Adult presets for paramedic training. Values are typical, not the only "right" numbers. */
 export const BUILT_IN_PRESETS: Preset[] = [
   {
     id: 'healthy',
-    name: 'Healthy adult (all sensors on)',
+    name: 'Healthy individual',
     builtIn: true,
+    note: 'Normal adult at rest.',
+    body: { ...base, rhythm: 'nsr', vitals: { hr: 76, spo2: 98, sys: 122, dia: 78, rr: 14, etco2: 38, temp: 36.8 } },
+  },
+  {
+    id: 'vsa',
+    name: 'VSA',
+    builtIn: true,
+    note: 'Coarse VF, no pulse or BP. RR/EtCO2 reflect BVM at 10/min with good CPR. Stays in VF after shocks until you change it (or set "Convert").',
+    body: { ...base, rhythm: 'vf_coarse', vitals: { hr: 0, spo2: 70, sys: 0, dia: 0, rr: 10, etco2: 15, temp: 36.0 } },
+  },
+  {
+    id: 'asthma-moderate',
+    name: 'Moderate asthma exacerbation',
+    builtIn: true,
+    note: 'Tachypneic, mild hypoxia, EtCO2 low-normal from fast breathing; shark-fin capnography.',
     body: {
-      rhythm: 'nsr', amplitude: 1, artifact: 'none',
-      vitals: { hr: 76, spo2: 98, sys: 122, dia: 78, rr: 14, etco2: 37, temp: 36.8 },
-      visibility: { ...ALL_VISIBLE },
-      shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 80 },
-      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
+      ...base,
+      rhythm: 'sinus_tachy',
+      capnoShape: 'bronchospasm',
+      vitals: { hr: 112, spo2: 93, sys: 136, dia: 84, rr: 26, etco2: 33, temp: 36.9 },
     },
   },
   {
-    id: 'vf-arrest',
-    name: 'VF arrest → ROSC after shock',
+    id: 'asthma-status',
+    name: 'Status asthmaticus',
     builtIn: true,
+    note: 'Severe hypoxia and rising EtCO2 (CO2 retention, patient tiring); pronounced shark fin.',
     body: {
-      rhythm: 'vf_coarse', amplitude: 1, artifact: 'none',
-      vitals: { hr: 0, spo2: 70, sys: 0, dia: 0, rr: 0, etco2: 14, temp: 36.2 },
-      visibility: { ...NONE_VISIBLE },
-      shockPlan: { mode: 'convert', toRhythm: 'nsr', toHr: 96 },
-      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
+      ...base,
+      rhythm: 'sinus_tachy',
+      capnoShape: 'bronchospasm',
+      vitals: { hr: 138, spo2: 85, sys: 148, dia: 92, rr: 34, etco2: 56, temp: 37.0 },
     },
   },
   {
-    id: 'pvt',
-    name: 'Pulseless VT (stays after shock)',
+    id: 'copd-cpap',
+    name: 'COPD (in need of CPAP)',
     builtIn: true,
+    note: 'Acute exacerbation: hypoxic, hypercapnic, hypertensive and working hard to breathe; shark fin.',
     body: {
-      rhythm: 'vt_pulseless', amplitude: 1, artifact: 'none',
-      vitals: { hr: 190, spo2: 75, sys: 0, dia: 0, rr: 0, etco2: 16, temp: 36.5 },
-      visibility: visibilityFor(['leads']),
-      shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 90 },
-      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
+      ...base,
+      rhythm: 'sinus_tachy',
+      capnoShape: 'bronchospasm',
+      vitals: { hr: 108, spo2: 84, sys: 158, dia: 94, rr: 30, etco2: 58, temp: 37.2 },
     },
   },
   {
-    id: 'brady',
-    name: 'Symptomatic bradycardia',
+    id: 'pneumonia',
+    name: 'Pneumonia',
     builtIn: true,
-    body: {
-      rhythm: 'sinus_brady', amplitude: 1, artifact: 'none',
-      vitals: { hr: 38, spo2: 93, sys: 78, dia: 44, rr: 18, etco2: 34, temp: 36.4 },
-      visibility: visibilityFor(['leads', 'cuff', 'temp']),
-      shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 80 },
-      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
-    },
+    note: 'Febrile, tachycardic and hypoxic, soft BP (early sepsis).',
+    body: { ...base, rhythm: 'sinus_tachy', vitals: { hr: 114, spo2: 89, sys: 104, dia: 62, rr: 28, etco2: 32, temp: 39.1 } },
   },
   {
-    id: 'svt',
-    name: 'Stable SVT',
+    id: 'anxiety',
+    name: 'Severely anxious patient',
     builtIn: true,
-    body: {
-      rhythm: 'svt', amplitude: 1, artifact: 'none',
-      vitals: { hr: 196, spo2: 97, sys: 112, dia: 72, rr: 20, etco2: 33, temp: 36.9 },
-      visibility: { ...ALL_VISIBLE },
-      shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 90 },
-      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
-    },
+    note: 'Hyperventilating: high RR, low EtCO2, normal SpO2, raised HR and BP.',
+    body: { ...base, rhythm: 'sinus_tachy', vitals: { hr: 122, spo2: 99, sys: 146, dia: 90, rr: 32, etco2: 24, temp: 36.9 } },
   },
   {
-    id: 'afib-rvr',
-    name: 'AFib with RVR, hypotensive',
+    id: 'bleed-compensated',
+    name: 'Major bleed - Compensated shock',
     builtIn: true,
-    body: {
-      rhythm: 'afib', amplitude: 1, artifact: 'none',
-      vitals: { hr: 148, spo2: 94, sys: 86, dia: 52, rr: 22, etco2: 32, temp: 37.1 },
-      visibility: { ...ALL_VISIBLE },
-      shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 90 },
-      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
-    },
+    note: 'Tachycardic with a normal systolic but narrow pulse pressure; mildly raised RR.',
+    body: { ...base, rhythm: 'sinus_tachy', vitals: { hr: 118, spo2: 96, sys: 108, dia: 86, rr: 24, etco2: 31, temp: 36.2 } },
   },
   {
-    id: 'asystole',
-    name: 'Asystole (CPR in progress)',
+    id: 'bleed-decompensated',
+    name: 'Major bleed - Decompensated shock',
     builtIn: true,
-    body: {
-      rhythm: 'asystole', amplitude: 1, artifact: 'cpr',
-      vitals: { hr: 0, spo2: 60, sys: 0, dia: 0, rr: 10, etco2: 12, temp: 35.9 },
-      visibility: visibilityFor(['leads', 'etco2']),
-      shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 80 },
-      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
-    },
-  },
-  {
-    id: 'pea',
-    name: 'PEA',
-    builtIn: true,
-    body: {
-      rhythm: 'pea', amplitude: 0.8, artifact: 'none',
-      vitals: { hr: 54, spo2: 65, sys: 0, dia: 0, rr: 0, etco2: 15, temp: 36.0 },
-      visibility: visibilityFor(['leads']),
-      shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 80 },
-      shockDecision: 'random', nibpCycleSec: 25, alarmsEnabled: true,
-    },
+    note: 'Hypotensive, marked tachycardia and tachypnea, low EtCO2 from poor perfusion, cooling.',
+    body: { ...base, rhythm: 'sinus_tachy', vitals: { hr: 142, spo2: 91, sys: 72, dia: 46, rr: 34, etco2: 22, temp: 35.5 } },
   },
 ];
 
@@ -118,7 +115,9 @@ const KEY = 'paramonitor:presets';
 
 export function loadUserPresets(): Preset[] {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '[]') as Preset[];
+    const list = JSON.parse(localStorage.getItem(KEY) ?? '[]') as Preset[];
+    // Presets saved before capnography shapes existed default to a normal waveform.
+    return list.map((p) => ({ ...p, body: { ...p.body, capnoShape: p.body.capnoShape ?? 'normal' } }));
   } catch {
     return [];
   }
@@ -136,6 +135,7 @@ export function presetFromScenario(name: string, s: Scenario): Preset {
       rhythm: s.rhythm,
       amplitude: s.amplitude,
       artifact: s.artifact,
+      capnoShape: s.capnoShape,
       vitals: { ...s.vitals },
       visibility: { ...s.visibility },
       shockPlan: { ...s.shockPlan },

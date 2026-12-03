@@ -41,4 +41,13 @@ describe('PatientSynth', () => {
     expect(capnoAt(0.54, 40)).toBeLessThanOrEqual(40);
     expect(capnoAt(0.8, 40)).toBe(0);
   });
+
+  it('draws a shark fin for bronchospasm: slow rise, no plateau, peak at end-expiration', () => {
+    // a normal capnogram is already near its plateau early in expiration; a shark fin is still climbing
+    expect(capnoAt(0.15, 40)).toBeGreaterThan(35);
+    expect(capnoAt(0.15, 40, 'bronchospasm')).toBeLessThan(28);
+    expect(capnoAt(0.3, 40, 'bronchospasm')).toBeGreaterThan(capnoAt(0.15, 40, 'bronchospasm'));
+    expect(capnoAt(0.549, 40, 'bronchospasm')).toBeGreaterThan(39.5);
+    expect(capnoAt(0.8, 40, 'bronchospasm')).toBe(0);
+  });
 });

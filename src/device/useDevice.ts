@@ -163,6 +163,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
       rr: effective.vitals.rr,
       etco2: effective.vitals.etco2,
       spo2: effective.vitals.spo2,
+      capnoShape: scenario.capnoShape,
     });
   }, [engine, scenario, effective]);
 

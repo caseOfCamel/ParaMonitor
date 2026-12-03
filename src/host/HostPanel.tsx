@@ -14,6 +14,21 @@ interface Props {
   code: string;
 }
 
+/** One-line vitals summary shown under each preset name. */
+function presetSummary(p: Preset): string {
+  const v = p.body.vitals;
+  const info = rhythmInfo(p.body.rhythm);
+  const parts = [
+    info.hasPulse ? `${info.short} ${v.hr}` : info.short,
+    `SpO2 ${info.hasPulse ? v.spo2 : '—'}`,
+    `BP ${info.hasPulse && v.sys > 0 ? `${v.sys}/${v.dia}` : '—'}`,
+    `RR ${v.rr}`,
+    `EtCO2 ${v.etco2}${p.body.capnoShape === 'bronchospasm' ? ' (fin)' : ''}`,
+    `${v.temp.toFixed(1)}°`,
+  ];
+  return parts.join(' · ');
+}
+
 const VITAL_FIELDS: { key: VitalKey; label: string; unit: string; min: number; max: number; step: number }[] = [
   { key: 'hr', label: 'HR', unit: 'bpm', min: 0, max: 250, step: 1 },
   { key: 'spo2', label: 'SpO2', unit: '%', min: 50, max: 100, step: 1 },
@@ -144,12 +159,14 @@ export function HostPanel({ backend, code }: Props) {
 
   const loadPreset = (p: Preset) => {
     const t = backend.serverNow();
+    const { visibility, ...body } = p.body;
     write({
-      ...p.body,
-      vitals: { ...p.body.vitals },
-      vitalsFrom: { ...p.body.vitals },
-      visibility: { ...p.body.visibility },
-      shockPlan: { ...p.body.shockPlan },
+      ...body,
+      vitals: { ...body.vitals },
+      vitalsFrom: { ...body.vitals },
+      ...(visibility ? { visibility: { ...visibility } } : {}),
+      shockPlan: { ...body.shockPlan },
+      shockDecisionSetAt: t,
       rhythmSetAt: t,
       trendStartAt: t,
       trendDurationMs: 0,
@@ -303,6 +320,21 @@ export function HostPanel({ backend, code }: Props) {
                 </button>
               ))}
             </div>
+            <div className="seg">
+              <span>Capnography</span>
+              {(['normal', 'bronchospasm'] as const).map((c) => (
+                <button
+                  key={c}
+                  className={scenario.capnoShape === c ? 'on' : ''}
+                  onClick={() => {
+                    write({ capnoShape: c });
+                    hostLog({ type: 'scenario', detail: `Capnography: ${c === 'normal' ? 'normal' : 'shark fin (bronchospasm)'}` });
+                  }}
+                >
+                  {c === 'normal' ? 'Normal' : 'Shark fin'}
+                </button>
+              ))}
+            </div>
           </Collapsible>
         </div>
 
@@ -451,7 +483,10 @@ export function HostPanel({ backend, code }: Props) {
             <div className="presets">
               {[...BUILT_IN_PRESETS, ...userPresets].map((p) => (
                 <div key={p.id} className="preset">
-                  <button onClick={() => loadPreset(p)}>{p.name}</button>
+                  <button onClick={() => loadPreset(p)} title={p.note}>
+                    <span className="preset-name">{p.name}</span>
+                    <span className="preset-vitals">{presetSummary(p)}</span>
+                  </button>
                   {!p.builtIn && (
                     <button className="ghost" title="Delete preset" onClick={() => deletePreset(p.id)}>
                       ✕
