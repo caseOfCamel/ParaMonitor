@@ -612,11 +612,6 @@ details summary {
 .preset-name {
   font-weight: 600;
 }
-.preset-vitals {
-  font-size: 11px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
 .members {
   list-style: none;
   padding: 0;
