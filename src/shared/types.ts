@@ -1,0 +1,125 @@
+export type RhythmId =
+  | 'nsr'
+  | 'sinus_brady'
+  | 'sinus_tachy'
+  | 'afib'
+  | 'aflutter'
+  | 'svt'
+  | 'vt_pulse'
+  | 'vt_pulseless'
+  | 'vf_coarse'
+  | 'vf_fine'
+  | 'asystole'
+  | 'pea';
+
+export type SkinId = 'xseries' | 'lp15';
+export type Artifact = 'none' | 'cpr' | 'motion';
+export type AnalysisOverride = 'auto' | 'shock' | 'noShock';
+
+export interface Vitals {
+  hr: number;
+  spo2: number;
+  sys: number;
+  dia: number;
+  rr: number;
+  etco2: number;
+  temp: number;
+}
+
+export type VitalKey = keyof Vitals;
+
+/** Everything the Host can hide or reveal on the learner's monitor. */
+export type VisibilityKey = 'ecg' | 'hr' | 'spo2' | 'pleth' | 'nibp' | 'rr' | 'etco2' | 'capno' | 'temp';
+export type Visibility = Record<VisibilityKey, boolean>;
+
+export type AlarmKey = 'hr' | 'spo2' | 'sys' | 'rr' | 'etco2';
+export interface AlarmLimit {
+  low: number;
+  high: number;
+}
+export type AlarmLimits = Record<AlarmKey, AlarmLimit>;
+
+export interface ShockPlan {
+  mode: 'stay' | 'convert';
+  toRhythm: RhythmId;
+  /** Heart rate after conversion. */
+  toHr: number;
+}
+
+/** The Host-owned scenario. Synced to every learner device. */
+export interface Scenario {
+  skin: SkinId;
+  rhythm: RhythmId;
+  rhythmSetAt: number;
+  amplitude: number;
+  artifact: Artifact;
+  vitals: Vitals;
+  vitalsFrom: Vitals;
+  trendStartAt: number;
+  trendDurationMs: number;
+  visibility: Visibility;
+  shockPlan: ShockPlan;
+  analysisOverride: AnalysisOverride;
+  nibpCycleSec: number;
+  alarmsEnabled: boolean;
+  alarmLimits: AlarmLimits;
+  startedAt: number;
+}
+
+/** Written by a learner device when a shock converts the rhythm. */
+export interface Conversion {
+  rhythm: RhythmId;
+  hr: number;
+  at: number;
+  byUid: string;
+}
+
+export interface RoomMeta {
+  hostUid: string;
+  createdAt: number;
+  title: string;
+}
+
+export interface Member {
+  name: string;
+  joinedAt: number;
+  online: boolean;
+  lastSeen: number;
+}
+
+export type EventType =
+  | 'join'
+  | 'leave'
+  | 'scenario'
+  | 'rhythm'
+  | 'vitals'
+  | 'visibility'
+  | 'analyze'
+  | 'analysis'
+  | 'charge'
+  | 'charged'
+  | 'shock'
+  | 'disarm'
+  | 'energy'
+  | 'mode'
+  | 'pads'
+  | 'nibp'
+  | 'conversion'
+  | 'button';
+
+export interface LogEvent {
+  at: number;
+  uid: string;
+  who: string;
+  role: 'host' | 'user';
+  type: EventType;
+  detail: string;
+  energy?: number;
+  rhythm?: RhythmId;
+}
+
+export interface RoomSnapshot {
+  meta: RoomMeta | null;
+  scenario: Scenario | null;
+  conversion: Conversion | null;
+}

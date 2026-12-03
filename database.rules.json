@@ -1,0 +1,34 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        "meta": {
+          ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['hostUid', 'createdAt']) && newData.child('hostUid').val() === auth.uid"
+        },
+        "scenario": {
+          ".write": "auth != null && root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid"
+        },
+        "conversion": {
+          ".write": "auth != null && root.child('rooms/' + $code + '/meta').exists()",
+          ".validate": "newData.hasChildren(['rhythm', 'hr', 'at', 'byUid']) && newData.child('byUid').val() === auth.uid && newData.child('rhythm').val() === root.child('rooms/' + $code + '/scenario/shockPlan/toRhythm').val() && root.child('rooms/' + $code + '/scenario/shockPlan/mode').val() === 'convert'"
+        },
+        "members": {
+          "$uid": {
+            ".write": "auth != null && (auth.uid === $uid || root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid)"
+          }
+        },
+        "events": {
+          ".write": "auth != null && root.child('rooms/' + $code + '/meta/hostUid').val() === auth.uid",
+          "$eventId": {
+            ".write": "auth != null && !data.exists() && root.child('rooms/' + $code + '/meta').exists()",
+            ".validate": "newData.hasChildren(['at', 'uid', 'type']) && newData.child('uid').val() === auth.uid && newData.child('type').isString() && newData.child('type').val().length < 32"
+          }
+        }
+      }
+    }
+  }
+}

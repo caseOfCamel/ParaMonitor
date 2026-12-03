@@ -1,0 +1,275 @@
+import { ANALYSIS_MS, chargeTimeMs, type AnalysisResult } from './analysis';
+import type { EventType } from '../shared/types';
+
+/**
+ * The learner device's defibrillator state machine.
+ *
+ *   idle → analyzing → shockAdvised → charging → charged → shocked / disarmed → idle
+ *
+ * Pure: `reduce(state, event, ctx)` returns the next state plus a list of side effects
+ * (speech, tones, log entries, timers, shock delivery) that the `useDevice` hook performs.
+ */
+
+export type Phase = 'idle' | 'analyzing' | 'shockAdvised' | 'noShockAdvised' | 'charging' | 'charged' | 'shocked' | 'disarmed';
+export type DeviceMode = 'aed' | 'manual';
+
+export interface DeviceState {
+  phase: Phase;
+  phaseSince: number;
+  mode: DeviceMode;
+  /** Selected energy in joules. */
+  energy: number;
+  /** Energy the capacitor is charging / charged to. */
+  chargedEnergy: number | null;
+  padsAttached: boolean;
+  shockCount: number;
+  /** Prompt shown in the device's message bar. */
+  message: string;
+  lastResult: AnalysisResult | null;
+}
+
+export type DeviceEvent =
+  | { type: 'PADS'; attached: boolean }
+  | { type: 'SET_MODE'; mode: DeviceMode }
+  | { type: 'SET_ENERGY'; joules: number }
+  | { type: 'ANALYZE' }
+  | { type: 'ANALYSIS_ELAPSED' }
+  | { type: 'CHARGE' }
+  | { type: 'CHARGE_DONE' }
+  | { type: 'SHOCK' }
+  | { type: 'DISARM'; reason?: 'user' | 'timeout' }
+  | { type: 'RESET' };
+
+export type Tone = 'charging' | 'charged' | 'shock' | 'stop' | 'error';
+
+export type Effect =
+  | { kind: 'speak'; text: string }
+  | { kind: 'tone'; tone: Tone }
+  | { kind: 'log'; type: EventType; detail: string; energy?: number }
+  | { kind: 'timer'; event: DeviceEvent; ms: number }
+  | { kind: 'deliverShock'; energy: number };
+
+export interface ReduceContext {
+  now: number;
+  /** Called when analysis finishes; reads the current rhythm / override / artifact. */
+  analyze: () => AnalysisResult;
+}
+
+export interface ReduceResult {
+  state: DeviceState;
+  effects: Effect[];
+}
+
+export const MIN_ENERGY = 1;
+export const MAX_ENERGY = 360;
+export const CHARGED_TIMEOUT_MS = 60_000;
+export const SHOCKED_HOLD_MS = 3000;
+export const DISARMED_HOLD_MS = 2000;
+export const NO_SHOCK_HOLD_MS = 6000;
+
+export function initialDeviceState(now: number, energy = 200, mode: DeviceMode = 'manual'): DeviceState {
+  return {
+    phase: 'idle',
+    phaseSince: now,
+    mode,
+    energy,
+    chargedEnergy: null,
+    padsAttached: false,
+    shockCount: 0,
+    message: '',
+    lastResult: null,
+  };
+}
+
+const clampEnergy = (j: number) => Math.round(Math.min(MAX_ENERGY, Math.max(MIN_ENERGY, j)));
+
+function to(state: DeviceState, phase: Phase, now: number, patch: Partial<DeviceState> = {}): DeviceState {
+  return { ...state, ...patch, phase, phaseSince: phase === state.phase ? state.phaseSince : now };
+}
+
+function startCharging(state: DeviceState, now: number, message: string, speak?: string): ReduceResult {
+  const energy = state.energy;
+  const effects: Effect[] = [
+    { kind: 'tone', tone: 'charging' },
+    { kind: 'log', type: 'charge', detail: `Charging to ${energy} J`, energy },
+    { kind: 'timer', event: { type: 'CHARGE_DONE' }, ms: chargeTimeMs(energy) },
+  ];
+  if (speak) effects.unshift({ kind: 'speak', text: speak });
+  return { state: to(state, 'charging', now, { chargedEnergy: energy, message }), effects };
+}
+
+function disarm(state: DeviceState, now: number, reason: string): ReduceResult {
+  return {
+    state: to(state, 'disarmed', now, { chargedEnergy: null, message: reason.toUpperCase() }),
+    effects: [
+      { kind: 'tone', tone: 'stop' },
+      { kind: 'log', type: 'disarm', detail: reason },
+      { kind: 'timer', event: { type: 'RESET' }, ms: DISARMED_HOLD_MS },
+    ],
+  };
+}
+
+function needPads(state: DeviceState): ReduceResult {
+  return {
+    state: { ...state, message: 'CONNECT ELECTRODES' },
+    effects: [
+      { kind: 'tone', tone: 'error' },
+      { kind: 'speak', text: 'Connect electrodes.' },
+    ],
+  };
+}
+
+const none = (state: DeviceState): ReduceResult => ({ state, effects: [] });
+
+export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContext): ReduceResult {
+  const { now } = ctx;
+  const p = state.phase;
+
+  switch (event.type) {
+    case 'PADS': {
+      if (event.attached === state.padsAttached) return none(state);
+      const logged: Effect = { kind: 'log', type: 'pads', detail: event.attached ? 'Pads attached' : 'Pads removed' };
+      const next = { ...state, padsAttached: event.attached, message: event.attached ? '' : 'CONNECT ELECTRODES' };
+      if (!event.attached && (p === 'charging' || p === 'charged')) {
+        const r = disarm(next, now, 'Pads removed - disarmed');
+        return { state: r.state, effects: [logged, ...r.effects] };
+      }
+      if (!event.attached && p === 'analyzing') {
+        return { state: to(next, 'idle', now), effects: [logged, { kind: 'speak', text: 'Connect electrodes.' }] };
+      }
+      return { state: next, effects: [logged] };
+    }
+
+    case 'SET_MODE': {
+      if (event.mode === state.mode) return none(state);
+      const logged: Effect = { kind: 'log', type: 'mode', detail: `Mode: ${event.mode === 'aed' ? 'AED' : 'Manual'}` };
+      const next = { ...state, mode: event.mode };
+      if (p === 'charging' || p === 'charged') {
+        const r = disarm(next, now, 'Mode changed - disarmed');
+        return { state: r.state, effects: [logged, ...r.effects] };
+      }
+      if (p === 'analyzing') return { state: to(next, 'idle', now, { message: '' }), effects: [logged] };
+      return { state: next, effects: [logged] };
+    }
+
+    case 'SET_ENERGY': {
+      const joules = clampEnergy(event.joules);
+      if (joules === state.energy) return none(state);
+      const logged: Effect = { kind: 'log', type: 'energy', detail: `Energy selected ${joules} J`, energy: joules };
+      const next = { ...state, energy: joules };
+      if (p === 'charged') {
+        const r = disarm(next, now, 'Energy changed - disarmed');
+        return { state: r.state, effects: [logged, ...r.effects] };
+      }
+      if (p === 'charging') {
+        const r = startCharging(next, now, `CHARGING TO ${joules} J`);
+        return { state: r.state, effects: [logged, ...r.effects] };
+      }
+      return { state: next, effects: [logged] };
+    }
+
+    case 'ANALYZE': {
+      if (p === 'analyzing' || p === 'charging') return none(state);
+      if (!state.padsAttached) return needPads(state);
+      const effects: Effect[] = [];
+      if (state.mode !== 'aed') effects.push({ kind: 'log', type: 'mode', detail: 'Mode: AED' });
+      if (p === 'charged') effects.push({ kind: 'tone', tone: 'stop' }, { kind: 'log', type: 'disarm', detail: 'Disarmed for analysis' });
+      effects.push(
+        { kind: 'speak', text: 'Analyzing now. Stand clear.' },
+        { kind: 'log', type: 'analyze', detail: 'Analyze pressed' },
+        { kind: 'timer', event: { type: 'ANALYSIS_ELAPSED' }, ms: ANALYSIS_MS },
+      );
+      return {
+        state: to(state, 'analyzing', now, { mode: 'aed', chargedEnergy: null, message: 'ANALYZING NOW - STAND CLEAR', lastResult: null }),
+        effects,
+      };
+    }
+
+    case 'ANALYSIS_ELAPSED': {
+      if (p !== 'analyzing') return none(state);
+      const result = ctx.analyze();
+      if (result === 'motion') {
+        return {
+          state: to(state, 'idle', now, { message: 'MOTION DETECTED - STOP MOTION', lastResult: result }),
+          effects: [
+            { kind: 'speak', text: 'Motion detected. Stop motion.' },
+            { kind: 'log', type: 'analysis', detail: 'Motion detected - analysis aborted' },
+          ],
+        };
+      }
+      if (result === 'noShock') {
+        return {
+          state: to(state, 'noShockAdvised', now, { message: 'NO SHOCK ADVISED', lastResult: result }),
+          effects: [
+            { kind: 'speak', text: 'No shock advised. If needed, begin C P R.' },
+            { kind: 'log', type: 'analysis', detail: 'No shock advised' },
+            { kind: 'timer', event: { type: 'RESET' }, ms: NO_SHOCK_HOLD_MS },
+          ],
+        };
+      }
+      const advised = to(state, 'shockAdvised', now, { message: 'SHOCK ADVISED', lastResult: result });
+      const logged: Effect = { kind: 'log', type: 'analysis', detail: 'Shock advised' };
+      if (state.mode === 'aed') {
+        const r = startCharging(advised, now, `SHOCK ADVISED - CHARGING ${advised.energy} J`, 'Shock advised. Charging.');
+        return { state: r.state, effects: [logged, ...r.effects] };
+      }
+      return { state: advised, effects: [logged, { kind: 'speak', text: 'Shock advised.' }] };
+    }
+
+    case 'CHARGE': {
+      if (p === 'analyzing' || p === 'charging') return none(state);
+      if (!state.padsAttached) return needPads(state);
+      return startCharging(state, now, `CHARGING TO ${state.energy} J`);
+    }
+
+    case 'CHARGE_DONE': {
+      if (p !== 'charging') return none(state);
+      const energy = state.chargedEnergy ?? state.energy;
+      const aed = state.mode === 'aed';
+      const effects: Effect[] = [
+        { kind: 'tone', tone: 'charged' },
+        { kind: 'log', type: 'charged', detail: `Charged ${energy} J`, energy },
+        { kind: 'timer', event: { type: 'DISARM', reason: 'timeout' }, ms: CHARGED_TIMEOUT_MS },
+      ];
+      if (aed) effects.unshift({ kind: 'speak', text: 'Stand clear. Push shock button.' });
+      return {
+        state: to(state, 'charged', now, {
+          message: aed ? 'STAND CLEAR - PUSH SHOCK' : `${energy} J CHARGED - PRESS SHOCK`,
+        }),
+        effects,
+      };
+    }
+
+    case 'SHOCK': {
+      if (p !== 'charged' || !state.padsAttached) return none(state);
+      const energy = state.chargedEnergy ?? state.energy;
+      const count = state.shockCount + 1;
+      return {
+        state: to(state, 'shocked', now, { shockCount: count, chargedEnergy: null, message: `SHOCK ${count} DELIVERED - ${energy} J` }),
+        effects: [
+          { kind: 'tone', tone: 'shock' },
+          { kind: 'deliverShock', energy },
+          { kind: 'log', type: 'shock', detail: `Shock ${count} delivered at ${energy} J`, energy },
+          { kind: 'speak', text: state.mode === 'aed' ? 'Shock delivered. Begin C P R.' : 'Shock delivered.' },
+          { kind: 'timer', event: { type: 'RESET' }, ms: SHOCKED_HOLD_MS },
+        ],
+      };
+    }
+
+    case 'DISARM': {
+      if (p !== 'charging' && p !== 'charged' && p !== 'shockAdvised') return none(state);
+      if (p === 'shockAdvised') return { state: to(state, 'idle', now, { message: '' }), effects: [] };
+      return disarm(state, now, event.reason === 'timeout' ? 'Auto-disarmed after 60 s' : 'Disarmed by user');
+    }
+
+    case 'RESET': {
+      if (p === 'shocked' || p === 'disarmed' || p === 'noShockAdvised') {
+        return { state: to(state, 'idle', now, { message: '' }), effects: [] };
+      }
+      return none(state);
+    }
+  }
+}
+
+/** True when the Shock button should flash / be enabled. */
+export const shockReady = (s: DeviceState) => s.phase === 'charged';

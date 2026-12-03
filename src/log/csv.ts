@@ -1,0 +1,49 @@
+import { rhythmInfo } from '../shared/rhythms';
+import type { LogEvent } from '../shared/types';
+
+export function fmtElapsed(ms: number): string {
+  const neg = ms < 0;
+  const s = Math.floor(Math.abs(ms) / 1000);
+  const out = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  return neg ? `-${out}` : out;
+}
+
+/** ms from scenario start to the first delivered shock, or null if none yet. */
+export function timeToFirstShock(events: LogEvent[], startedAt: number): number | null {
+  const first = events.filter((e) => e.type === 'shock' && e.at >= startedAt).sort((a, b) => a.at - b.at)[0];
+  return first ? first.at - startedAt : null;
+}
+
+const esc = (v: unknown) => {
+  const s = v == null ? '' : String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+export function eventsToCsv(events: LogEvent[], startedAt: number): string {
+  const header = ['timestamp_iso', 'elapsed', 'who', 'role', 'type', 'detail', 'energy_j', 'rhythm'];
+  const rows = [...events]
+    .sort((a, b) => a.at - b.at)
+    .map((e) => [
+      new Date(e.at).toISOString(),
+      fmtElapsed(e.at - startedAt),
+      e.who,
+      e.role,
+      e.type,
+      e.detail,
+      e.energy ?? '',
+      e.rhythm ? rhythmInfo(e.rhythm).short : '',
+    ]);
+  const ttfs = timeToFirstShock(events, startedAt);
+  const summary = [[], ['summary', 'time_to_first_shock', ttfs == null ? 'no shock' : fmtElapsed(ttfs)], ['summary', 'total_shocks', events.filter((e) => e.type === 'shock').length]];
+  return [header, ...rows, ...summary].map((r) => r.map(esc).join(',')).join('\n');
+}
+
+export function downloadText(filename: string, text: string, mime = 'text/csv') {
+  const blob = new Blob([text], { type: `${mime};charset=utf-8` });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

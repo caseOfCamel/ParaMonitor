@@ -1,0 +1,148 @@
+# ParaMonitor — Architecture
+
+ParaMonitor is a browser-based defibrillator/monitor **training simulator** for paramedic
+students. It is for training only and must never be used on patients.
+
+An instructor (**Host**) runs a scenario from one device. Learners (**Users**) join with a
+short room code on their own devices and operate a simulated monitor whose display the
+Host controls in real time.
+
+## 1. High-level design
+
+```
+ ┌───────────────┐         Firebase Realtime Database          ┌───────────────┐
+ │  Host panel   │ ── writes scenario ──►  rooms/{code}  ◄──── │  User device  │
+ │ (React)       │ ◄── reads events ────  scenario, members,   │ (React)       │
+ │               │                        events, conversion ──► reads scenario│
+ └───────────────┘                                             │ writes events │
+                                                               └───────┬───────┘
+                                                                       │ local only
+                                                  ┌────────────────────▼─────────┐
+                                                  │ Device state machine (pure)  │
+                                                  │ Waveform synth (pure, 60fps) │
+                                                  │ Audio (WebAudio + speech)    │
+                                                  │ Skin = presentation only     │
+                                                  └──────────────────────────────┘
+```
+
+Key decisions
+
+* **Only parameters are synced, never waveform samples.** The Host writes a small
+  `Scenario` object (rhythm, vitals, visibility, plans). Each User device synthesises
+  ECG / pleth / capnography locally from those parameters. A scenario write is a few
+  hundred bytes, so Host → User latency is the Firebase round trip (typically 50–200 ms).
+* **Trends are computed on the client.** The Host writes `vitalsFrom`, `vitals` (target),
+  `trendStartAt` and `trendDurationMs`. Every client linearly interpolates using the
+  Firebase server-time offset, so all devices agree without the Host streaming updates.
+* **Each User device runs its own device state machine** (analyze / charge / shock). The
+  machine is a pure reducer (`src/engine/deviceMachine.ts`) and is unit-tested. Timers,
+  audio and logging are side effects driven by the reducer's output.
+* **Skins are presentation only.** `XSeriesSkin` and `LP15Skin` receive the same
+  `DeviceView` (from `useDevice`) and call the same actions. Adding a skin never touches the
+  engine.
+* **A sync abstraction** (`src/sync/backend.ts`) has two implementations:
+  `FirebaseBackend` (production) and `LocalBackend` (BroadcastChannel + localStorage, used
+  automatically when no Firebase config is present, so the app can be demoed in two browser
+  tabs with zero setup).
+
+## 2. Firebase data model (Realtime Database)
+
+```
+rooms/
+  {code}/                         6-char join code, e.g. "K7QF2M"
+    meta/
+      hostUid: string             anonymous-auth uid of the Host
+      createdAt: number           server timestamp
+      title: string
+    scenario/                     written by Host only
+      skin: "xseries" | "lp15"
+      rhythm: RhythmId            e.g. "vf_coarse"
+      rhythmSetAt: number         server ms; used to resolve shock conversions
+      amplitude: number           ECG amplitude multiplier (0.2–2.0)
+      artifact: "none" | "cpr" | "motion"
+      vitals:     { hr, spo2, sys, dia, rr, etco2, temp }   trend target
+      vitalsFrom: { hr, spo2, sys, dia, rr, etco2, temp }   trend start values
+      trendStartAt: number
+      trendDurationMs: number     0 = jump immediately
+      visibility: { ecg, hr, spo2, pleth, nibp, rr, etco2, capno, temp }  booleans
+      shockPlan: { mode: "stay" | "convert", toRhythm: RhythmId, toHr: number }
+      analysisOverride: "auto" | "shock" | "noShock"
+      nibpCycleSec: number
+      alarmsEnabled: boolean
+      alarmLimits: { hr:{low,high}, spo2:{low,high}, sys:{low,high}, rr:{low,high}, etco2:{low,high} }
+      startedAt: number           scenario clock start (time-to-first-shock)
+    conversion/                   written by a User when a shock converts the rhythm
+      rhythm: RhythmId            must equal scenario/shockPlan/toRhythm (rule-enforced)
+      hr: number
+      at: number                  server timestamp
+      byUid: string
+    members/
+      {uid}/ { name, joinedAt, online, lastSeen }   online cleared via onDisconnect()
+    events/
+      {pushId}/ { at, uid, who, role, type, detail, energy?, rhythm? }   append-only
+```
+
+**Effective rhythm.** `conversion` wins over `scenario.rhythm` only when
+`conversion.at > scenario.rhythmSetAt`. So a shock converts the rhythm for everyone in the
+room, and the next time the Host picks a rhythm, the Host's choice wins again. No client
+ever overwrites the Host's scenario.
+
+Security rules live in `database.rules.json`:
+
+* Only the Host (`meta/hostUid`) can write `scenario`.
+* Any signed-in member can write `conversion`, but only to the rhythm the Host pre-set.
+* `events` are append-only (`!data.exists()`), and each event must carry the writer's uid.
+* `members/{uid}` is writable only by that uid.
+
+## 3. Device state machine
+
+```
+            ANALYZE                  ANALYSIS_DONE(shock)        CHARGE (or auto in AED)
+  ┌──────┐ ─────────► ┌───────────┐ ───────────────────► ┌─────────────┐ ──────► ┌──────────┐
+  │ idle │            │ analyzing │                      │shockAdvised │         │ charging │
+  └──────┘ ◄───────── └───────────┘ ──┐                  └─────────────┘         └────┬─────┘
+     ▲  ▲  ANALYSIS_DONE(motion)      │ ANALYSIS_DONE(noShock)                         │ CHARGE_DONE
+     │  │                             ▼                                                ▼
+     │  │                       ┌──────────────┐  ACK/timeout            ┌──────────────────┐
+     │  └────────────────────── │noShockAdvised│                         │     charged      │
+     │                          └──────────────┘                         └───┬─────────┬────┘
+     │                                                       SHOCK           │         │ DISARM /
+     │            RESET (after 3 s)        ┌─────────┐ ◄─────────────────────┘         │ 60 s timeout
+     ├──────────────────────────────────── │ shocked │                                 ▼
+     │                                     └─────────┘                          ┌──────────┐
+     └──────────────────────────────────────────────────────────────────────────│ disarmed │
+                                         RESET (after 2 s)                       └──────────┘
+```
+
+* `CHARGE` is accepted from `idle`, `shockAdvised`, `noShockAdvised` (manual override) and
+  `charged` (re-charge at a new energy).
+* `ANALYZE`, `CHARGE` and `SHOCK` are refused with a "CONNECT PADS" prompt when pads are off.
+* `SET_ENERGY` while `charged` disarms (as real devices do) and the user must re-charge.
+* Mode `aed` auto-charges on shock advised; mode `manual` waits for the user.
+* The reducer returns `{ state, effects }`. Effects are `speak`, `tone`, `log`, `shock` and
+  `timer`, and the `useDevice` hook performs them. That keeps the reducer pure and testable.
+
+Analysis (`src/engine/analysis.ts`): shockable rhythms are VF (coarse/fine) and
+pulseless VT. VT with a pulse is reported as shockable by an AED algorithm too (it does not
+know about the pulse), which is realistic and a useful teaching point. The Host can override
+the result to always shock or never shock. If a CPR or motion artifact is on during analysis,
+the result is "Motion detected".
+
+## 4. Waveform engine
+
+`src/waveform/synth.ts` holds one `PatientSynth` per device. It keeps a beat schedule shared
+by ECG and pleth so the pulse follows each QRS. Morphologies are sums of Gaussians (P, Q, R,
+S, T). AFib uses an irregular R-R and a fibrillatory baseline, flutter a 300/min sawtooth,
+VF a sum of drifting sines, and capnography a plateau waveform from RR and EtCO2.
+`WaveformStrip` renders with a sweep and erase bar at 25 mm/s (the strip width represents
+about 115 mm, roughly the trace width of a real device), with one `requestAnimationFrame`
+loop per strip.
+
+## 5. Phases
+
+1. State engine + sync (`shared`, `engine`, `sync`) with unit tests
+2. Waveform engine (`waveform`)
+3. X-series-style skin
+4. LP15-style skin
+5. Host panel
+6. Logging + CSV export

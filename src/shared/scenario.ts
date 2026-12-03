@@ -1,0 +1,112 @@
+import { rhythmInfo } from './rhythms';
+import type { AlarmKey, Conversion, RhythmId, Scenario, Visibility, Vitals } from './types';
+
+export const DEFAULT_VITALS: Vitals = { hr: 78, spo2: 97, sys: 124, dia: 78, rr: 16, etco2: 38, temp: 36.8 };
+
+export const ALL_VISIBLE: Visibility = {
+  ecg: true, hr: true, spo2: true, pleth: true, nibp: true, rr: true, etco2: true, capno: true, temp: true,
+};
+
+/** A fresh scenario: monitor on, but no sensors "attached" yet. */
+export const NONE_VISIBLE: Visibility = {
+  ecg: false, hr: false, spo2: false, pleth: false, nibp: false, rr: false, etco2: false, capno: false, temp: false,
+};
+
+export function defaultScenario(now: number): Scenario {
+  return {
+    skin: 'xseries',
+    rhythm: 'nsr',
+    rhythmSetAt: now,
+    amplitude: 1,
+    artifact: 'none',
+    vitals: { ...DEFAULT_VITALS },
+    vitalsFrom: { ...DEFAULT_VITALS },
+    trendStartAt: now,
+    trendDurationMs: 0,
+    visibility: { ...ALL_VISIBLE },
+    shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 84 },
+    analysisOverride: 'auto',
+    nibpCycleSec: 25,
+    alarmsEnabled: true,
+    alarmLimits: {
+      hr: { low: 50, high: 120 },
+      spo2: { low: 90, high: 101 },
+      sys: { low: 90, high: 180 },
+      rr: { low: 8, high: 30 },
+      etco2: { low: 30, high: 50 },
+    },
+    startedAt: now,
+  };
+}
+
+/** Fill any fields missing from older / partial snapshots so the UI never crashes. */
+export function normalizeScenario(raw: Partial<Scenario> | null | undefined, now: number): Scenario {
+  const d = defaultScenario(now);
+  if (!raw) return d;
+  return {
+    ...d,
+    ...raw,
+    vitals: { ...d.vitals, ...raw.vitals },
+    vitalsFrom: { ...d.vitalsFrom, ...(raw.vitalsFrom ?? raw.vitals) },
+    visibility: { ...d.visibility, ...raw.visibility },
+    shockPlan: { ...d.shockPlan, ...raw.shockPlan },
+    alarmLimits: { ...d.alarmLimits, ...raw.alarmLimits },
+  };
+}
+
+const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
+
+/** Linearly interpolate the vitals trend at server time `now`. */
+export function interpolateVitals(s: Scenario, now: number): Vitals {
+  const dur = s.trendDurationMs;
+  const f = dur <= 0 ? 1 : Math.min(1, Math.max(0, (now - s.trendStartAt) / dur));
+  const out = {} as Vitals;
+  for (const k of Object.keys(s.vitals) as (keyof Vitals)[]) {
+    out[k] = lerp(s.vitalsFrom[k] ?? s.vitals[k], s.vitals[k], f);
+  }
+  return out;
+}
+
+/** A conversion applies only if it happened after the Host last set the rhythm. */
+export function conversionApplies(s: Scenario, c: Conversion | null): c is Conversion {
+  return !!c && c.at > s.rhythmSetAt;
+}
+
+export interface EffectiveState {
+  rhythm: RhythmId;
+  vitals: Vitals;
+  hasPulse: boolean;
+  converted: boolean;
+}
+
+/** What the patient is "actually" doing right now, combining Host scenario, trend and shock conversion. */
+export function effectiveState(s: Scenario, c: Conversion | null, now: number): EffectiveState {
+  const vitals = interpolateVitals(s, now);
+  let rhythm = s.rhythm;
+  let converted = false;
+  if (conversionApplies(s, c)) {
+    rhythm = c.rhythm;
+    converted = true;
+    if (c.at > s.trendStartAt) vitals.hr = c.hr;
+  }
+  const info = rhythmInfo(rhythm);
+  return { rhythm, vitals, hasPulse: info.hasPulse, converted };
+}
+
+export type AlarmState = Partial<Record<AlarmKey, 'low' | 'high'>>;
+
+/** Which visible parameters are outside their alarm limits. */
+export function checkAlarms(s: Scenario, displayed: Partial<Record<AlarmKey, number | null>>): AlarmState {
+  const out: AlarmState = {};
+  if (!s.alarmsEnabled) return out;
+  for (const k of Object.keys(s.alarmLimits) as AlarmKey[]) {
+    const v = displayed[k];
+    if (v == null || Number.isNaN(v)) continue;
+    const lim = s.alarmLimits[k];
+    if (v < lim.low) out[k] = 'low';
+    else if (v > lim.high) out[k] = 'high';
+  }
+  return out;
+}
+
+export const meanArterial = (sys: number, dia: number) => Math.round(dia + (sys - dia) / 3);

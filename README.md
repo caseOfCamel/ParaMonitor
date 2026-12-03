@@ -1,0 +1,116 @@
+# ParaMonitor
+
+A browser-based monitor/defibrillator **training simulator** for paramedic students.
+An instructor (Host) runs the scenario on one device. Learners join with a 6-character code on
+their own tablets or laptops and operate a simulated monitor that only shows what the
+instructor allows.
+
+> **Training use only. Never use on patients.**
+> The two skins are generic look-alikes of common monitor layouts. They contain no
+> manufacturer names, logos or artwork.
+
+## What works in v1
+
+| Area | Functional |
+| --- | --- |
+| Monitoring | 3-lead ECG + HR, SpO2 + pleth, NIBP (realistic cycle), RR, EtCO2 + capnography, Temp |
+| Defib | Analyze (AED flow with voice prompts), energy select, Charge (tone, charge time by energy), Shock, Disarm, 60 s auto-disarm, pads check, AED/Manual mode |
+| Audio | QRS beep (pitch follows SpO2), alarms, charge/ready tones, voice prompts, mute |
+| Host | 12 rhythms, amplitude, CPR/motion artifact, vitals with trends, per-parameter visibility, shock outcome (stay or convert), analysis override, alarm limits, presets, live learner list and event feed |
+| Log | Timestamped events per room, time to first shock, CSV export |
+
+Every other key on both skins (Pacer, Sync, 12-Lead, Print, Event, Options, speed dial, and so on)
+is present and shows "Not available in this simulation" when pressed. Each one is a `Key`
+with `functional={false}` in `src/skins/*Skin.tsx`, so wiring one up later means passing an
+`onPress` handler.
+
+## Quick start (no setup, one browser)
+
+```bash
+npm install
+npm run dev
+```
+
+Open the printed URL, click **Host a session**, then click **Open learner view** to open a
+learner tab. Without Firebase config the app runs in **local demo mode**: rooms sync between
+tabs of the same browser only. That is handy for trying it out and for development.
+
+## Firebase setup (separate devices)
+
+1. In the [Firebase console](https://console.firebase.google.com/) create a project.
+2. **Build → Authentication → Sign-in method**: enable **Anonymous**.
+3. **Build → Realtime Database → Create database** (pick a region and start in *locked mode*;
+   the rules in this repo get deployed in step 7).
+4. **Project settings → Your apps → Web app (`</>`)**: register an app and copy its config.
+5. Copy `.env.example` to `.env.local` and fill in the values. `VITE_FIREBASE_DATABASE_URL` is
+   the Realtime Database URL shown at the top of the Data tab.
+6. Install the CLI and log in (once):
+   ```bash
+   npm install -g firebase-tools
+   firebase login
+   ```
+7. Copy `.firebaserc.example` to `.firebaserc` and put your project id in it (or run
+   `firebase use --add`).
+8. Build and deploy hosting plus database rules:
+   ```bash
+   npm run deploy        # = npm run build && firebase deploy
+   ```
+   The CLI prints your Hosting URL, e.g. `https://your-project.web.app`.
+
+### From VS Code
+
+* Open the folder, then **Terminal → Run Task…** or just use the integrated terminal:
+  `npm run dev` while developing, `npm test` for unit tests, `npm run deploy` to ship.
+* Recommended extensions: ESLint, Prettier, Firebase Explorer (optional).
+* `npm run typecheck` runs the TypeScript compiler without building.
+
+## Using it in class
+
+1. Instructor opens the site and clicks **Host a session**. A room code appears at the top.
+2. Learners open the same site, enter the code and their name. Each learner device gets its own
+   simulated monitor. Everyone sees the same patient.
+3. Pick a preset (e.g. *VF arrest → ROSC after shock*) or set the rhythm and vitals by hand.
+4. Use **What learners can see** to reveal parameters as students attach sensors. Hidden
+   parameters show dashes or "LEADS OFF", like a monitor with nothing connected.
+5. Learners press **Apply pads** in the bar above the device before analyzing or charging.
+   With pads on, the ECG shows through the pads even if 3-lead is hidden.
+6. Restart the **Scenario clock** when the case begins. Time to first shock is measured from it.
+7. **Export CSV** at the end for debriefing.
+
+Learners who lose connection can reload the page. Their name is remembered and they rejoin the
+same room automatically.
+
+## Project layout
+
+```
+docs/ARCHITECTURE.md     architecture, Firebase data model, state machine diagram
+database.rules.json      Realtime Database security rules
+src/shared/              types, rhythm table, scenario helpers (trend interpolation, alarms)
+src/engine/              device state machine + analysis logic (pure, unit-tested)
+src/sync/                SyncBackend interface, Firebase and local implementations
+src/waveform/            patient synth (ECG/pleth/capno), 250 Hz engine, sweep strip renderer
+src/audio/               WebAudio tones + speech prompts
+src/device/useDevice.ts  learner device hook: ties state machine, sync, audio and display
+src/skins/               X-series-style and LP15-style skins (presentation only)
+src/host/                instructor panel + presets
+src/log/                 CSV export and time-to-first-shock
+```
+
+## Tests
+
+```bash
+npm test
+```
+
+Covers the device state machine, rhythm → analysis mapping, charge times, trend interpolation,
+shock conversion precedence, alarms, the waveform synth (beat rate, no pulse in VF/asystole/PEA),
+and CSV export.
+
+## Adding things later
+
+* **A new skin**: create `src/skins/MySkin.tsx` that takes `{ view: DeviceView }`, add its id to
+  `SkinId` in `src/shared/types.ts`, and add a button in the Host panel.
+* **Pacing / sync cardioversion**: add phases and events to `src/engine/deviceMachine.ts`
+  (it is a pure reducer with tests), then give the skin keys an `onPress`.
+* **12-lead**: add a `twelveLead` visibility key and render extra `WaveformStrip`s from a
+  per-lead morphology in `src/waveform/synth.ts`.

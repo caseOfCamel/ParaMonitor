@@ -1,0 +1,470 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { RHYTHM_LIST, rhythmInfo } from '../shared/rhythms';
+import { ALL_VISIBLE, NONE_VISIBLE, effectiveState, meanArterial } from '../shared/scenario';
+import type { AlarmKey, Conversion, LogEvent, Member, RhythmId, Scenario, VisibilityKey, VitalKey, Vitals } from '../shared/types';
+import type { NewEvent, SyncBackend } from '../sync/backend';
+import { downloadText, eventsToCsv, fmtElapsed, timeToFirstShock } from '../log/csv';
+import { BUILT_IN_PRESETS, loadUserPresets, presetFromScenario, saveUserPresets, type Preset } from './presets';
+
+interface Props {
+  backend: SyncBackend;
+  code: string;
+}
+
+const VITAL_FIELDS: { key: VitalKey; label: string; unit: string; min: number; max: number; step: number }[] = [
+  { key: 'hr', label: 'HR', unit: 'bpm', min: 0, max: 250, step: 1 },
+  { key: 'spo2', label: 'SpO2', unit: '%', min: 50, max: 100, step: 1 },
+  { key: 'sys', label: 'BP systolic', unit: 'mmHg', min: 0, max: 260, step: 1 },
+  { key: 'dia', label: 'BP diastolic', unit: 'mmHg', min: 0, max: 160, step: 1 },
+  { key: 'rr', label: 'Resp rate', unit: '/min', min: 0, max: 60, step: 1 },
+  { key: 'etco2', label: 'EtCO2', unit: 'mmHg', min: 0, max: 100, step: 1 },
+  { key: 'temp', label: 'Temp', unit: '°C', min: 30, max: 43, step: 0.1 },
+];
+
+const VIS_FIELDS: { key: VisibilityKey; label: string; hint: string }[] = [
+  { key: 'ecg', label: '3-lead ECG', hint: 'Leads attached' },
+  { key: 'hr', label: 'HR numeric', hint: '' },
+  { key: 'spo2', label: 'SpO2 numeric', hint: 'Probe on' },
+  { key: 'pleth', label: 'Pleth wave', hint: '' },
+  { key: 'nibp', label: 'NIBP', hint: 'Cuff on' },
+  { key: 'etco2', label: 'EtCO2 numeric', hint: 'Line attached' },
+  { key: 'capno', label: 'Capnography wave', hint: '' },
+  { key: 'rr', label: 'RR numeric', hint: '' },
+  { key: 'temp', label: 'Temp', hint: 'Probe on' },
+];
+
+const ALARM_FIELDS: { key: AlarmKey; label: string }[] = [
+  { key: 'hr', label: 'HR' },
+  { key: 'spo2', label: 'SpO2' },
+  { key: 'sys', label: 'NIBP sys' },
+  { key: 'rr', label: 'RR' },
+  { key: 'etco2', label: 'EtCO2' },
+];
+
+const roundVitals = (v: Vitals): Vitals => ({
+  hr: Math.round(v.hr), spo2: Math.round(v.spo2), sys: Math.round(v.sys), dia: Math.round(v.dia),
+  rr: Math.round(v.rr), etco2: Math.round(v.etco2), temp: Math.round(v.temp * 10) / 10,
+});
+
+export function HostPanel({ backend, code }: Props) {
+  const [scenario, setScenario] = useState<Scenario | null>(null);
+  const [conversion, setConversion] = useState<Conversion | null>(null);
+  const [members, setMembers] = useState<Record<string, Member>>({});
+  const [events, setEvents] = useState<LogEvent[]>([]);
+  const [now, setNow] = useState(backend.serverNow());
+  const [staged, setStaged] = useState<Vitals | null>(null);
+  const [trendSec, setTrendSec] = useState(0);
+  const [keepHr, setKeepHr] = useState(false);
+  const [userPresets, setUserPresets] = useState<Preset[]>(loadUserPresets);
+  const [copied, setCopied] = useState(false);
+  const scenarioRef = useRef<Scenario | null>(null);
+  scenarioRef.current = scenario;
+
+  useEffect(() => backend.subscribeRoom(code, (s) => {
+    setScenario(s.scenario);
+    setConversion(s.conversion);
+  }), [backend, code]);
+  useEffect(() => backend.subscribeMembers(code, setMembers), [backend, code]);
+  useEffect(() => backend.subscribeEvents(code, setEvents), [backend, code]);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(backend.serverNow()), 500);
+    return () => window.clearInterval(id);
+  }, [backend]);
+
+  const eff = useMemo(() => (scenario ? effectiveState(scenario, conversion, now) : null), [scenario, conversion, now]);
+
+  // Staged vitals follow the scenario target until the instructor edits them.
+  useEffect(() => {
+    if (scenario && !staged) setStaged(roundVitals(scenario.vitals));
+  }, [scenario, staged]);
+
+  if (!scenario || !eff || !staged) return <div className="host-loading">Loading room {code}…</div>;
+
+  const hostLog = (ev: Omit<NewEvent, 'who' | 'role'>) =>
+    void backend.pushEvent(code, { who: 'Instructor', role: 'host', ...ev }).catch(() => undefined);
+
+  const write = (patch: Partial<Scenario>) => {
+    const cur = scenarioRef.current!;
+    const next = { ...cur, ...patch };
+    setScenario(next);
+    void backend.writeScenario(code, next);
+  };
+
+  const currentVitals = () => {
+    const s = scenarioRef.current!;
+    return effectiveState(s, conversion, backend.serverNow()).vitals;
+  };
+
+  const setRhythm = (r: RhythmId) => {
+    const t = backend.serverNow();
+    const info = rhythmInfo(r);
+    const patch: Partial<Scenario> = { rhythm: r, rhythmSetAt: t };
+    if (!keepHr) {
+      const from = currentVitals();
+      const vitals = { ...scenario.vitals, hr: info.defaultHr };
+      patch.vitals = vitals;
+      patch.vitalsFrom = { ...from, hr: info.defaultHr };
+      patch.trendStartAt = t;
+      patch.trendDurationMs = 0;
+      setStaged(roundVitals({ ...staged, hr: info.defaultHr }));
+    }
+    write(patch);
+    hostLog({ type: 'rhythm', detail: `Rhythm set: ${info.label}`, rhythm: r });
+  };
+
+  const applyVitals = (seconds: number) => {
+    const t = backend.serverNow();
+    write({ vitalsFrom: currentVitals(), vitals: { ...staged }, trendStartAt: t, trendDurationMs: seconds * 1000 });
+    const v = staged;
+    hostLog({
+      type: 'vitals',
+      detail: `${seconds > 0 ? `Trend over ${seconds}s to` : 'Set'} HR ${v.hr}, SpO2 ${v.spo2}, BP ${v.sys}/${v.dia}, RR ${v.rr}, EtCO2 ${v.etco2}, T ${v.temp}`,
+    });
+  };
+
+  const setVis = (k: VisibilityKey, on: boolean) => {
+    write({ visibility: { ...scenario.visibility, [k]: on } });
+    hostLog({ type: 'visibility', detail: `${VIS_FIELDS.find((f) => f.key === k)?.label} ${on ? 'shown' : 'hidden'}` });
+  };
+
+  const setAllVis = (on: boolean) => {
+    write({ visibility: on ? { ...ALL_VISIBLE } : { ...NONE_VISIBLE } });
+    hostLog({ type: 'visibility', detail: on ? 'All parameters shown' : 'All parameters hidden' });
+  };
+
+  const loadPreset = (p: Preset) => {
+    const t = backend.serverNow();
+    write({
+      ...p.body,
+      vitals: { ...p.body.vitals },
+      vitalsFrom: { ...p.body.vitals },
+      visibility: { ...p.body.visibility },
+      shockPlan: { ...p.body.shockPlan },
+      rhythmSetAt: t,
+      trendStartAt: t,
+      trendDurationMs: 0,
+    });
+    setStaged(roundVitals(p.body.vitals));
+    hostLog({ type: 'scenario', detail: `Preset loaded: ${p.name}`, rhythm: p.body.rhythm });
+  };
+
+  const savePreset = () => {
+    const name = window.prompt('Preset name', `${rhythmInfo(scenario.rhythm).short} scenario`);
+    if (!name) return;
+    const next = [...userPresets, presetFromScenario(name, { ...scenario, vitals: staged })];
+    setUserPresets(next);
+    saveUserPresets(next);
+  };
+
+  const deletePreset = (id: string) => {
+    const next = userPresets.filter((p) => p.id !== id);
+    setUserPresets(next);
+    saveUserPresets(next);
+  };
+
+  const restartClock = () => {
+    write({ startedAt: backend.serverNow() });
+    hostLog({ type: 'scenario', detail: 'Scenario clock started' });
+  };
+
+  const joinUrl = `${location.origin}${location.pathname}#/join/${code}`;
+  const ttfs = timeToFirstShock(events, scenario.startedAt);
+  const memberList = Object.entries(members).sort((a, b) => a[1].joinedAt - b[1].joinedAt);
+  const shocks = events.filter((e) => e.type === 'shock').length;
+
+  return (
+    <div className="host">
+      <header className="host-head">
+        <div>
+          <div className="host-title">Instructor panel</div>
+          <div className="host-sub">Training simulator. Not for clinical use.</div>
+        </div>
+        <div className="host-code" title="Learners enter this code">
+          <span>Room code</span>
+          <b>{code}</b>
+        </div>
+        <div className="host-join">
+          <input readOnly value={joinUrl} onFocus={(e) => e.currentTarget.select()} />
+          <button
+            onClick={() => {
+              void navigator.clipboard?.writeText(joinUrl);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }}
+          >
+            {copied ? 'Copied' : 'Copy link'}
+          </button>
+          <a href={`#/join/${code}`} target="_blank" rel="noreferrer">
+            Open learner view
+          </a>
+        </div>
+        <div className="host-clock">
+          <span>Scenario clock</span>
+          <b>{fmtElapsed(now - scenario.startedAt)}</b>
+          <button onClick={restartClock}>Restart</button>
+        </div>
+      </header>
+
+      <div className="host-grid">
+        {/* ------------- column 1: patient ------------- */}
+        <section className="card">
+          <h2>Rhythm</h2>
+          <div className="now-rhythm">
+            Now: <b>{rhythmInfo(eff.rhythm).label}</b>
+            {eff.converted && <span className="badge">converted by shock</span>}
+            {!eff.hasPulse && <span className="badge danger">no pulse</span>}
+          </div>
+          <div className="rhythm-grid">
+            {RHYTHM_LIST.map((r) => (
+              <button key={r.id} className={`rhythm-btn ${eff.rhythm === r.id ? 'on' : ''} ${r.shockable ? 'shockable' : ''}`} onClick={() => setRhythm(r.id)}>
+                {r.short}
+              </button>
+            ))}
+          </div>
+          <label className="check">
+            <input type="checkbox" checked={keepHr} onChange={(e) => setKeepHr(e.target.checked)} /> Keep current HR when changing rhythm
+          </label>
+          <div className="row">
+            <label>
+              ECG amplitude <b>{scenario.amplitude.toFixed(1)}×</b>
+              <input type="range" min={0.2} max={2} step={0.1} value={scenario.amplitude} onChange={(e) => write({ amplitude: Number(e.target.value) })} />
+            </label>
+          </div>
+          <div className="seg">
+            <span>Artifact</span>
+            {(['none', 'cpr', 'motion'] as const).map((a) => (
+              <button
+                key={a}
+                className={scenario.artifact === a ? 'on' : ''}
+                onClick={() => {
+                  write({ artifact: a });
+                  hostLog({ type: 'scenario', detail: `Artifact: ${a}` });
+                }}
+              >
+                {a === 'none' ? 'None' : a === 'cpr' ? 'CPR' : 'Motion'}
+              </button>
+            ))}
+          </div>
+
+          <h2>Vitals</h2>
+          <div className="vitals-table">
+            {VITAL_FIELDS.map((f) => (
+              <div className="vital-row" key={f.key}>
+                <span className="v-label">{f.label}</span>
+                <input
+                  type="range"
+                  min={f.min}
+                  max={f.max}
+                  step={f.step}
+                  value={staged[f.key]}
+                  onChange={(e) => setStaged({ ...staged, [f.key]: Number(e.target.value) })}
+                />
+                <input
+                  type="number"
+                  className="v-num"
+                  min={f.min}
+                  max={f.max}
+                  step={f.step}
+                  value={staged[f.key]}
+                  onChange={(e) => setStaged({ ...staged, [f.key]: Number(e.target.value) })}
+                />
+                <span className="v-unit">{f.unit}</span>
+                <span className="v-live" title="Live value">
+                  {f.key === 'temp' ? eff.vitals[f.key].toFixed(1) : Math.round(eff.vitals[f.key])}
+                </span>
+              </div>
+            ))}
+            <div className="v-map">MAP {meanArterial(staged.sys, staged.dia)} mmHg</div>
+          </div>
+          <div className="row apply">
+            <button className="primary" onClick={() => applyVitals(0)}>
+              Apply now
+            </button>
+            <span>or trend over</span>
+            <input type="number" min={5} max={600} value={trendSec || 30} onChange={(e) => setTrendSec(Number(e.target.value))} className="v-num" />
+            <span>s</span>
+            <button onClick={() => applyVitals(trendSec || 30)}>Start trend</button>
+            <button className="ghost" onClick={() => setStaged(roundVitals(eff.vitals))}>
+              Reset to live
+            </button>
+          </div>
+        </section>
+
+        {/* ------------- column 2: what learners see + defib ------------- */}
+        <section className="card">
+          <h2>Learner device</h2>
+          <div className="seg">
+            <span>Skin</span>
+            <button className={scenario.skin === 'xseries' ? 'on' : ''} onClick={() => write({ skin: 'xseries' })}>
+              X-series style
+            </button>
+            <button className={scenario.skin === 'lp15' ? 'on' : ''} onClick={() => write({ skin: 'lp15' })}>
+              LP15 style
+            </button>
+          </div>
+
+          <h3>
+            What learners can see
+            <span className="mini">
+              <button onClick={() => setAllVis(true)}>Show all</button>
+              <button onClick={() => setAllVis(false)}>Hide all</button>
+            </span>
+          </h3>
+          <div className="vis-grid">
+            {VIS_FIELDS.map((f) => (
+              <label key={f.key} className={`toggle ${scenario.visibility[f.key] ? 'on' : ''}`}>
+                <input type="checkbox" checked={scenario.visibility[f.key]} onChange={(e) => setVis(f.key, e.target.checked)} />
+                <span className="tg-label">{f.label}</span>
+                {f.hint && <span className="tg-hint">{f.hint}</span>}
+              </label>
+            ))}
+          </div>
+
+          <h3>Shock outcome</h3>
+          <div className="seg">
+            <button className={scenario.shockPlan.mode === 'stay' ? 'on' : ''} onClick={() => write({ shockPlan: { ...scenario.shockPlan, mode: 'stay' } })}>
+              Stay in rhythm
+            </button>
+            <button className={scenario.shockPlan.mode === 'convert' ? 'on' : ''} onClick={() => write({ shockPlan: { ...scenario.shockPlan, mode: 'convert' } })}>
+              Convert on shock
+            </button>
+          </div>
+          {scenario.shockPlan.mode === 'convert' && (
+            <div className="row">
+              <label>
+                to
+                <select
+                  value={scenario.shockPlan.toRhythm}
+                  onChange={(e) => {
+                    const r = e.target.value as RhythmId;
+                    write({ shockPlan: { ...scenario.shockPlan, toRhythm: r, toHr: rhythmInfo(r).defaultHr } });
+                  }}
+                >
+                  {RHYTHM_LIST.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                HR
+                <input
+                  type="number"
+                  className="v-num"
+                  value={scenario.shockPlan.toHr}
+                  onChange={(e) => write({ shockPlan: { ...scenario.shockPlan, toHr: Number(e.target.value) } })}
+                />
+              </label>
+            </div>
+          )}
+
+          <h3>Analysis result</h3>
+          <div className="seg">
+            {(['auto', 'shock', 'noShock'] as const).map((o) => (
+              <button key={o} className={scenario.analysisOverride === o ? 'on' : ''} onClick={() => write({ analysisOverride: o })}>
+                {o === 'auto' ? 'Follow rhythm' : o === 'shock' ? 'Always shock' : 'Never shock'}
+              </button>
+            ))}
+          </div>
+
+          <h3>Monitor settings</h3>
+          <div className="row">
+            <label>
+              NIBP cycle
+              <input type="number" className="v-num" min={5} max={90} value={scenario.nibpCycleSec} onChange={(e) => write({ nibpCycleSec: Number(e.target.value) })} /> s
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={scenario.alarmsEnabled} onChange={(e) => write({ alarmsEnabled: e.target.checked })} /> Alarms on
+            </label>
+          </div>
+          <details>
+            <summary>Alarm limits</summary>
+            <div className="limits">
+              {ALARM_FIELDS.map((f) => (
+                <div key={f.key} className="limit-row">
+                  <span>{f.label}</span>
+                  <input
+                    type="number"
+                    className="v-num"
+                    value={scenario.alarmLimits[f.key].low}
+                    onChange={(e) => write({ alarmLimits: { ...scenario.alarmLimits, [f.key]: { ...scenario.alarmLimits[f.key], low: Number(e.target.value) } } })}
+                  />
+                  <span>to</span>
+                  <input
+                    type="number"
+                    className="v-num"
+                    value={scenario.alarmLimits[f.key].high}
+                    onChange={(e) => write({ alarmLimits: { ...scenario.alarmLimits, [f.key]: { ...scenario.alarmLimits[f.key], high: Number(e.target.value) } } })}
+                  />
+                </div>
+              ))}
+            </div>
+          </details>
+
+          <h3>Presets</h3>
+          <div className="presets">
+            {[...BUILT_IN_PRESETS, ...userPresets].map((p) => (
+              <div key={p.id} className="preset">
+                <button onClick={() => loadPreset(p)}>{p.name}</button>
+                {!p.builtIn && (
+                  <button className="ghost" title="Delete preset" onClick={() => deletePreset(p.id)}>
+                    ✕
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          <button onClick={savePreset}>Save current as preset</button>
+        </section>
+
+        {/* ------------- column 3: learners + log ------------- */}
+        <section className="card">
+          <h2>Learners ({memberList.filter(([, m]) => m.online).length} online)</h2>
+          <ul className="members">
+            {memberList.length === 0 && <li className="muted">No one has joined yet. Share code {code}.</li>}
+            {memberList.map(([uid, m]) => (
+              <li key={uid}>
+                <span className={`dot ${m.online ? 'on' : ''}`} /> {m.name}
+              </li>
+            ))}
+          </ul>
+
+          <h2>Event log</h2>
+          <div className="stats">
+            <div>
+              <span>Time to first shock</span>
+              <b>{ttfs == null ? '—' : fmtElapsed(ttfs)}</b>
+            </div>
+            <div>
+              <span>Shocks</span>
+              <b>{shocks}</b>
+            </div>
+          </div>
+          <div className="row">
+            <button className="primary" onClick={() => downloadText(`paramonitor-${code}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`, eventsToCsv(events, scenario.startedAt))}>
+              Export CSV
+            </button>
+            <button
+              className="ghost"
+              onClick={() => {
+                if (window.confirm('Clear the event log for this room?')) void backend.clearEvents(code);
+              }}
+            >
+              Clear log
+            </button>
+          </div>
+          <ol className="feed">
+            {[...events].reverse().map((e, i) => (
+              <li key={`${e.at}-${i}`} className={`ev ev-${e.type} ${e.role}`}>
+                <span className="ev-t">{fmtElapsed(e.at - scenario.startedAt)}</span>
+                <span className="ev-who">{e.who}</span>
+                <span className="ev-d">{e.detail}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+    </div>
+  );
+}

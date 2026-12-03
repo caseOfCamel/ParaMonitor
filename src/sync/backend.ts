@@ -1,0 +1,45 @@
+import type { Conversion, LogEvent, Member, RoomSnapshot, Scenario } from '../shared/types';
+
+export type Unsubscribe = () => void;
+export type NewEvent = Omit<LogEvent, 'at' | 'uid'>;
+
+/**
+ * Everything the app needs from the realtime backend. Two implementations:
+ * - FirebaseBackend: Firebase Anonymous Auth + Realtime Database (production)
+ * - LocalBackend: BroadcastChannel + localStorage (zero-setup demo, tabs of one browser)
+ */
+export interface SyncBackend {
+  readonly kind: 'firebase' | 'local';
+  /** Signs in and resolves to this device's uid. */
+  init(): Promise<string>;
+  readonly uid: string;
+  /** Current time on the server clock (ms). All synced timestamps use this clock. */
+  serverNow(): number;
+
+  createRoom(title: string, scenario: Scenario): Promise<string>;
+  roomExists(code: string): Promise<boolean>;
+  subscribeRoom(code: string, cb: (snap: RoomSnapshot) => void): Unsubscribe;
+  writeScenario(code: string, scenario: Scenario): Promise<void>;
+  writeConversion(code: string, conversion: Conversion): Promise<void>;
+
+  /** Registers presence; online is cleared automatically on disconnect. */
+  joinRoom(code: string, name: string): Promise<void>;
+  subscribeMembers(code: string, cb: (members: Record<string, Member>) => void): Unsubscribe;
+
+  pushEvent(code: string, ev: NewEvent): Promise<void>;
+  subscribeEvents(code: string, cb: (events: LogEvent[]) => void): Unsubscribe;
+  /** Host only: clears the log for a fresh run. */
+  clearEvents(code: string): Promise<void>;
+}
+
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
+
+export function randomRoomCode(len = 6, rand: () => number = Math.random): string {
+  let s = '';
+  for (let i = 0; i < len; i++) s += CODE_ALPHABET[Math.floor(rand() * CODE_ALPHABET.length)];
+  return s;
+}
+
+export function normalizeCode(input: string): string {
+  return input.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+}

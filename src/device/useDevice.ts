@@ -1,0 +1,437 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { analyzeRhythm, chargeTimeMs } from '../engine/analysis';
+import { initialDeviceState, reduce, type DeviceEvent, type DeviceMode, type DeviceState, type Effect } from '../engine/deviceMachine';
+import { DeviceAudio } from '../audio/audio';
+import { rhythmInfo } from '../shared/rhythms';
+import { checkAlarms, effectiveState, meanArterial, type AlarmState, type EffectiveState } from '../shared/scenario';
+import type { Conversion, RoomMeta, Scenario } from '../shared/types';
+import type { NewEvent, SyncBackend } from '../sync/backend';
+import { MonitorEngine } from '../waveform/engine';
+
+export interface NibpReading {
+  sys: number;
+  dia: number;
+  map: number;
+  at: number;
+}
+
+export interface NibpState {
+  status: 'idle' | 'measuring' | 'failed';
+  cuff: number;
+  reading: NibpReading | null;
+}
+
+export type EcgLead = 'II' | 'PADS';
+
+export interface Display {
+  ecgLead: EcgLead | null;
+  hr: number | null;
+  /** HR tile shown (sensor attached); value can still be null = "---". */
+  hrShown: boolean;
+  spo2: number | null;
+  spo2Shown: boolean;
+  pleth: boolean;
+  nibpShown: boolean;
+  rr: number | null;
+  rrShown: boolean;
+  etco2: number | null;
+  etco2Shown: boolean;
+  capno: boolean;
+  temp: number | null;
+  tempShown: boolean;
+}
+
+export interface DeviceActions {
+  analyze(): void;
+  charge(): void;
+  shock(): void;
+  disarm(): void;
+  setEnergy(j: number): void;
+  stepEnergy(dir: 1 | -1): void;
+  setMode(m: DeviceMode): void;
+  togglePads(): void;
+  startNibp(): void;
+  cycleLead(): void;
+  toggleMute(): void;
+  silenceAlarms(): void;
+  notAvailable(label: string): void;
+  /** Call from any user gesture; browsers only allow audio after one. */
+  unlockAudio(): void;
+}
+
+export interface DeviceView {
+  ready: boolean;
+  roomMissing: boolean;
+  meta: RoomMeta | null;
+  scenario: Scenario | null;
+  effective: EffectiveState | null;
+  device: DeviceState;
+  display: Display;
+  nibp: NibpState;
+  alarms: AlarmState;
+  rhythmAlarm: string | null;
+  alarmsSilencedUntil: number;
+  muted: boolean;
+  toast: string | null;
+  beat: number;
+  engine: MonitorEngine;
+  actions: DeviceActions;
+  now: number;
+}
+
+/** Energy steps offered by the energy select buttons. */
+export const ENERGY_STEPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30, 50, 70, 85, 100, 120, 150, 170, 200, 225, 250, 275, 300, 325, 360];
+
+const EMPTY_DISPLAY: Display = {
+  ecgLead: null, hr: null, hrShown: false, spo2: null, spo2Shown: false, pleth: false, nibpShown: false,
+  rr: null, rrShown: false, etco2: null, etco2Shown: false, capno: false, temp: null, tempShown: false,
+};
+
+export function useDevice(backend: SyncBackend, code: string, name: string, defaultEnergy = 200): DeviceView {
+  const [meta, setMeta] = useState<RoomMeta | null>(null);
+  const [scenario, setScenario] = useState<Scenario | null>(null);
+  const [conversion, setConversion] = useState<Conversion | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [now, setNow] = useState(() => backend.serverNow());
+  const [device, setDevice] = useState<DeviceState>(() => initialDeviceState(backend.serverNow(), defaultEnergy));
+  const [nibp, setNibp] = useState<NibpState>({ status: 'idle', cuff: 0, reading: null });
+  const [lead, setLead] = useState<EcgLead>('II');
+  const [muted, setMuted] = useState(false);
+  const [silencedUntil, setSilencedUntil] = useState(0);
+  const [toast, setToast] = useState<string | null>(null);
+  const [beat, setBeat] = useState(0);
+
+  const audio = useMemo(() => new DeviceAudio(), []);
+  const engine = useMemo(
+    () => new MonitorEngine({ rhythm: 'nsr', hr: 78, amplitude: 1, artifact: 'none', rr: 16, etco2: 38, spo2: 97 }),
+    [],
+  );
+
+  const deviceRef = useRef(device);
+  const scenarioRef = useRef(scenario);
+  const conversionRef = useRef(conversion);
+  const timerRef = useRef<number | null>(null);
+  const toastTimer = useRef<number | null>(null);
+  const displayRef = useRef<Display>(EMPTY_DISPLAY);
+  scenarioRef.current = scenario;
+  conversionRef.current = conversion;
+
+  // --- room subscription -------------------------------------------------------------
+  useEffect(() => {
+    return backend.subscribeRoom(code, (snap) => {
+      setMeta(snap.meta);
+      setScenario(snap.scenario);
+      setConversion(snap.conversion);
+      setLoaded(true);
+    });
+  }, [backend, code]);
+
+  // --- clock: 4 Hz is plenty for numerics and trends ----------------------------------
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(backend.serverNow()), 250);
+    return () => window.clearInterval(id);
+  }, [backend]);
+
+  const effective = useMemo(() => (scenario ? effectiveState(scenario, conversion, now) : null), [scenario, conversion, now]);
+
+  // --- waveform engine ---------------------------------------------------------------
+  useEffect(() => {
+    engine.start();
+    return () => {
+      engine.stop();
+      audio.dispose();
+    };
+  }, [engine, audio]);
+
+  useEffect(() => {
+    if (!scenario || !effective) return;
+    engine.synth.setParams({
+      rhythm: effective.rhythm,
+      hr: effective.vitals.hr,
+      amplitude: scenario.amplitude,
+      artifact: scenario.artifact,
+      rr: effective.vitals.rr,
+      etco2: effective.vitals.etco2,
+      spo2: effective.vitals.spo2,
+    });
+  }, [engine, scenario, effective]);
+
+  // --- logging -----------------------------------------------------------------------
+  const log = useCallback(
+    (ev: Omit<NewEvent, 'who' | 'role'>) => {
+      const s = scenarioRef.current;
+      const eff = s ? effectiveState(s, conversionRef.current, backend.serverNow()) : null;
+      void backend.pushEvent(code, { who: name, role: 'user', rhythm: eff?.rhythm, ...ev }).catch(() => undefined);
+    },
+    [backend, code, name],
+  );
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2000);
+  }, []);
+
+  // --- device state machine ----------------------------------------------------------
+  const dispatch = useCallback(
+    (event: DeviceEvent) => {
+      const prev = deviceRef.current;
+      const r = reduce(prev, event, {
+        now: backend.serverNow(),
+        analyze: () => {
+          const s = scenarioRef.current;
+          if (!s) return 'noShock';
+          const eff = effectiveState(s, conversionRef.current, backend.serverNow());
+          return analyzeRhythm(eff.rhythm, s.analysisOverride, s.artifact);
+        },
+      });
+      deviceRef.current = r.state;
+      setDevice(r.state);
+      let timerSet = false;
+      for (const e of r.effects) {
+        runEffect(e, r.state);
+        if (e.kind === 'timer') timerSet = true;
+      }
+      if (!timerSet && r.state.phase !== prev.phase && timerRef.current != null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [backend],
+  );
+
+  const runEffect = (e: Effect, state: DeviceState) => {
+    switch (e.kind) {
+      case 'speak':
+        audio.speak(e.text);
+        break;
+      case 'tone':
+        audio.tone(e.tone, chargeTimeMs(state.chargedEnergy ?? state.energy));
+        break;
+      case 'log':
+        log({ type: e.type, detail: e.detail, energy: e.energy });
+        break;
+      case 'timer':
+        if (timerRef.current != null) window.clearTimeout(timerRef.current);
+        timerRef.current = window.setTimeout(() => {
+          timerRef.current = null;
+          dispatch(e.event);
+        }, e.ms);
+        break;
+      case 'deliverShock':
+        engine.synth.markShock();
+        void applyShockOutcome();
+        break;
+    }
+  };
+
+  const applyShockOutcome = async () => {
+    const s = scenarioRef.current;
+    if (!s || s.shockPlan.mode !== 'convert') return;
+    const at = backend.serverNow();
+    const current = effectiveState(s, conversionRef.current, at);
+    if (current.rhythm === s.shockPlan.toRhythm && current.converted) return;
+    const conv: Conversion = { rhythm: s.shockPlan.toRhythm, hr: s.shockPlan.toHr, at, byUid: backend.uid };
+    try {
+      await backend.writeConversion(code, conv);
+      log({ type: 'conversion', detail: `Shock converted ${rhythmInfo(current.rhythm).short} → ${rhythmInfo(conv.rhythm).short}`, rhythm: conv.rhythm });
+    } catch {
+      /* rule rejected (plan changed meanwhile) */
+    }
+  };
+
+  // --- displayed values (visibility applied) ----------------------------------------
+  const display: Display = useMemo(() => {
+    if (!scenario || !effective) return EMPTY_DISPLAY;
+    const v = scenario.visibility;
+    const info = rhythmInfo(effective.rhythm);
+    const vit = effective.vitals;
+    const ecgLead: EcgLead | null = lead === 'PADS' ? (device.padsAttached ? 'PADS' : v.ecg ? 'II' : null) : v.ecg ? 'II' : device.padsAttached ? 'PADS' : null;
+    const perfusing = effective.hasPulse;
+    return {
+      ecgLead,
+      hrShown: v.hr,
+      hr: v.hr && info.countable ? Math.round(vit.hr) : null,
+      spo2Shown: v.spo2,
+      spo2: v.spo2 && perfusing ? Math.round(vit.spo2) : null,
+      pleth: v.pleth,
+      nibpShown: v.nibp,
+      rrShown: v.rr,
+      rr: v.rr && vit.rr > 0 ? Math.round(vit.rr) : v.rr ? 0 : null,
+      etco2Shown: v.etco2,
+      etco2: v.etco2 ? Math.round(vit.etco2) : null,
+      capno: v.capno,
+      tempShown: v.temp,
+      temp: v.temp ? Math.round(vit.temp * 10) / 10 : null,
+    };
+  }, [scenario, effective, device.padsAttached, lead]);
+  displayRef.current = display;
+
+  // --- QRS beep ----------------------------------------------------------------------
+  useEffect(() => {
+    engine.onBeat = () => {
+      const d = displayRef.current;
+      if (!d.ecgLead) return;
+      setBeat((b) => b + 1);
+      if (d.hrShown) audio.qrs(d.spo2);
+    };
+    return () => {
+      engine.onBeat = null;
+    };
+  }, [engine, audio]);
+
+  // --- alarms ------------------------------------------------------------------------
+  const alarms = useMemo(() => {
+    if (!scenario) return {};
+    return checkAlarms(scenario, {
+      hr: display.hr,
+      spo2: display.spo2,
+      sys: display.nibpShown && nibp.reading ? nibp.reading.sys : null,
+      rr: display.rr,
+      etco2: display.etco2,
+    });
+  }, [scenario, display, nibp.reading]);
+
+  const rhythmAlarm = useMemo(() => {
+    if (!effective || !display.ecgLead || !scenario?.alarmsEnabled) return null;
+    switch (effective.rhythm) {
+      case 'vf_coarse':
+      case 'vf_fine':
+        return 'VFIB / VTACH';
+      case 'vt_pulse':
+      case 'vt_pulseless':
+        return 'VTACH';
+      case 'asystole':
+        return 'ASYSTOLE';
+      default:
+        return null;
+    }
+  }, [effective, display.ecgLead, scenario?.alarmsEnabled]);
+
+  const alarmActive = (Object.keys(alarms).length > 0 || !!rhythmAlarm) && now > silencedUntil;
+  useEffect(() => {
+    audio.setAlarm(alarmActive && !muted);
+  }, [audio, alarmActive, muted]);
+
+  // --- NIBP cycle --------------------------------------------------------------------
+  const nibpTimers = useRef<number[]>([]);
+  const startNibp = useCallback(() => {
+    const s = scenarioRef.current;
+    if (!s) return;
+    if (!s.visibility.nibp) {
+      showToast('NIBP: connect cuff');
+      log({ type: 'nibp', detail: 'NIBP pressed - no cuff connected' });
+      return;
+    }
+    if (nibp.status === 'measuring') {
+      nibpTimers.current.forEach((t) => window.clearInterval(t));
+      nibpTimers.current = [];
+      setNibp((n) => ({ ...n, status: 'idle', cuff: 0 }));
+      log({ type: 'nibp', detail: 'NIBP cancelled' });
+      return;
+    }
+    log({ type: 'nibp', detail: 'NIBP started' });
+    const total = Math.max(5, s.nibpCycleSec) * 1000;
+    const started = Date.now();
+    const eff0 = effectiveState(s, conversionRef.current, backend.serverNow());
+    const peak = Math.min(280, Math.round((eff0.hasPulse ? eff0.vitals.sys : 140) + 35));
+    setNibp((n) => ({ ...n, status: 'measuring', cuff: 0 }));
+    const id = window.setInterval(() => {
+      const f = (Date.now() - started) / total;
+      if (f >= 1) {
+        window.clearInterval(id);
+        nibpTimers.current = [];
+        const sc = scenarioRef.current!;
+        const eff = effectiveState(sc, conversionRef.current, backend.serverNow());
+        if (!eff.hasPulse || eff.vitals.sys < 30) {
+          setNibp((n) => ({ ...n, status: 'failed', cuff: 0 }));
+          log({ type: 'nibp', detail: 'NIBP failed - no reading' });
+          return;
+        }
+        const jitter = () => Math.round((Math.random() - 0.5) * 4);
+        const sys = Math.round(eff.vitals.sys) + jitter();
+        const dia = Math.round(eff.vitals.dia) + jitter();
+        const reading = { sys, dia, map: meanArterial(sys, dia), at: backend.serverNow() };
+        setNibp({ status: 'idle', cuff: 0, reading });
+        log({ type: 'nibp', detail: `NIBP ${sys}/${dia} (${reading.map})` });
+        return;
+      }
+      // inflate during the first 25 %, then step-deflate
+      const cuff = f < 0.25 ? (f / 0.25) * peak : peak * (1 - (f - 0.25) / 0.75);
+      setNibp((n) => ({ ...n, cuff: Math.round(cuff / (f < 0.25 ? 1 : 5)) * (f < 0.25 ? 1 : 5) }));
+    }, 200);
+    nibpTimers.current = [id];
+  }, [backend, log, nibp.status, showToast]);
+
+  useEffect(() => () => nibpTimers.current.forEach((t) => window.clearInterval(t)), []);
+
+  // --- join ---------------------------------------------------------------------------
+  useEffect(() => {
+    void backend.joinRoom(code, name).then(() => log({ type: 'join', detail: `${name} joined` }));
+  }, [backend, code, name, log]);
+
+  // --- actions --------------------------------------------------------------------------
+  const actions: DeviceActions = useMemo(
+    () => ({
+      analyze: () => dispatch({ type: 'ANALYZE' }),
+      charge: () => dispatch({ type: 'CHARGE' }),
+      shock: () => dispatch({ type: 'SHOCK' }),
+      disarm: () => dispatch({ type: 'DISARM' }),
+      setEnergy: (j) => dispatch({ type: 'SET_ENERGY', joules: j }),
+      stepEnergy: (dir) => {
+        const cur = deviceRef.current.energy;
+        const idx = ENERGY_STEPS.findIndex((e) => e >= cur);
+        const i = idx < 0 ? ENERGY_STEPS.length - 1 : ENERGY_STEPS[idx] === cur ? idx + dir : dir > 0 ? idx : idx - 1;
+        const j = ENERGY_STEPS[Math.min(ENERGY_STEPS.length - 1, Math.max(0, i))];
+        dispatch({ type: 'SET_ENERGY', joules: j });
+      },
+      setMode: (m) => dispatch({ type: 'SET_MODE', mode: m }),
+      togglePads: () => dispatch({ type: 'PADS', attached: !deviceRef.current.padsAttached }),
+      startNibp,
+      cycleLead: () => {
+        setLead((l) => (l === 'II' ? 'PADS' : 'II'));
+        log({ type: 'button', detail: 'Lead changed' });
+      },
+      toggleMute: () => {
+        setMuted((m) => {
+          audio.setMuted(!m);
+          return !m;
+        });
+      },
+      silenceAlarms: () => {
+        setSilencedUntil(backend.serverNow() + 120_000);
+        audio.setAlarm(false);
+        log({ type: 'button', detail: 'Alarms silenced 2 min' });
+      },
+      unlockAudio: () => audio.unlock(),
+      notAvailable: (label) => {
+        showToast(`${label}: not available in this simulation`);
+        log({ type: 'button', detail: `${label} pressed (not available)` });
+      },
+    }),
+    [dispatch, startNibp, audio, backend, log, showToast],
+  );
+
+  return {
+    ready: loaded && !!scenario,
+    roomMissing: loaded && !meta && !scenario,
+    meta,
+    scenario,
+    effective,
+    device,
+    display,
+    nibp,
+    alarms,
+    rhythmAlarm,
+    alarmsSilencedUntil: silencedUntil,
+    muted,
+    toast,
+    beat,
+    engine,
+    actions,
+    now,
+  };
+}
+
+export { DeviceAudio };
