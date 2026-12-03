@@ -14,21 +14,6 @@ interface Props {
   code: string;
 }
 
-/** One-line vitals summary shown under each preset name. */
-function presetSummary(p: Preset): string {
-  const v = p.body.vitals;
-  const info = rhythmInfo(p.body.rhythm);
-  const parts = [
-    info.hasPulse ? `${info.short} ${v.hr}` : info.short,
-    `SpO2 ${info.hasPulse ? v.spo2 : '—'}`,
-    `BP ${info.hasPulse && v.sys > 0 ? `${v.sys}/${v.dia}` : '—'}`,
-    `RR ${v.rr}`,
-    `EtCO2 ${v.etco2}${p.body.capnoShape === 'bronchospasm' ? ' (fin)' : ''}`,
-    `${v.temp.toFixed(1)}°`,
-  ];
-  return parts.join(' · ');
-}
-
 const VITAL_FIELDS: { key: VitalKey; label: string; unit: string; min: number; max: number; step: number }[] = [
   { key: 'hr', label: 'HR', unit: 'bpm', min: 0, max: 250, step: 1 },
   { key: 'spo2', label: 'SpO2', unit: '%', min: 50, max: 100, step: 1 },
@@ -279,13 +264,12 @@ export function HostPanel({ backend, code }: Props) {
             </div>
           </section>
 
-          <Collapsible title="Scenario presets" defaultOpen={window.innerWidth >= 700} summary={<span className="muted">{BUILT_IN_PRESETS.length + userPresets.length} saved</span>}>
+          <Collapsible title="Scenario presets" summary={<span className="muted">{BUILT_IN_PRESETS.length + userPresets.length} saved</span>}>
             <div className="presets">
               {[...BUILT_IN_PRESETS, ...userPresets].map((p) => (
                 <div key={p.id} className="preset">
                   <button onClick={() => loadPreset(p)} title={p.note}>
                     <span className="preset-name">{p.name}</span>
-                    <span className="preset-vitals">{presetSummary(p)}</span>
                   </button>
                   {!p.builtIn && (
                     <button className="ghost" title="Delete preset" onClick={() => deletePreset(p.id)}>
