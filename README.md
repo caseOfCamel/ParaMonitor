@@ -16,7 +16,7 @@ instructor allows.
 | Monitoring | 3-lead ECG + HR, SpO2 + pleth, NIBP (realistic cycle), RR, EtCO2 + capnography, Temp |
 | Defib | Analyze (AED flow with voice prompts), energy select, Charge (tone, charge time by energy), Shock, Disarm, 60 s auto-disarm, pads check, AED/Manual mode |
 | Audio | QRS beep (pitch follows SpO2), alarms, charge/ready tones, voice prompts, mute |
-| Host | 12 rhythms, amplitude, CPR/motion artifact, vitals with trends, per-parameter visibility, shock outcome (stay or convert), analysis override, alarm limits, presets, live learner list and event feed |
+| Host | 12 rhythms, amplitude, CPR/motion artifact, vitals with trends, procedure switches (what the learner has attached), shock outcome (stay or convert), next-Analyze result (random by default), alarm limits, presets, live learner list and event feed |
 | Log | Timestamped events per room, time to first shock, CSV export |
 
 Every other key on both skins (Pacer, Sync, 12-Lead, Print, Event, Options, speed dial, and so on)
@@ -75,8 +75,12 @@ tabs of the same browser only. That is handy for trying it out and for developme
    X-series-style case, **ON** on the LP15-style case). After a short self-test the screen comes on.
    While it is off, every other key does nothing.
 4. Pick a preset (e.g. *VF arrest → ROSC after shock*) or set the rhythm and vitals by hand.
-5. Use **What learners can see** to reveal parameters as students attach sensors. Hidden
-   parameters show dashes or "LEADS OFF", like a monitor with nothing connected.
+5. Under **Procedures completed**, tick each step as the student does it: 3-lead ECG attached,
+   SpO2 probe on, BP cuff on, EtCO2 line connected, Temp probe on. Each one reveals everything
+   that sensor gives (e.g. SpO2 probe → SpO2, pleth wave and pulse rate). Until then those
+   readings show dashes or "LEADS OFF", like a monitor with nothing connected.
+   **Next Analyze result** is **Random** by default, so learners can't predict the advisory.
+   Pick Shock advised or No shock advised to set the next analysis only.
 6. Learners press **Apply pads** in the bar above the device (or tap the cable connector on the
    LP15-style case) before analyzing or charging.
    With pads on, the ECG shows through the pads even if 3-lead is hidden.

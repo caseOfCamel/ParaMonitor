@@ -14,7 +14,8 @@ export type RhythmId =
 
 export type SkinId = 'xseries' | 'lp15';
 export type Artifact = 'none' | 'cpr' | 'motion';
-export type AnalysisOverride = 'auto' | 'shock' | 'noShock';
+/** How the next Analyze is decided. 'shock' / 'noShock' apply to the next analysis only. */
+export type ShockDecision = 'random' | 'shock' | 'noShock';
 
 export interface Vitals {
   hr: number;
@@ -59,7 +60,9 @@ export interface Scenario {
   trendDurationMs: number;
   visibility: Visibility;
   shockPlan: ShockPlan;
-  analysisOverride: AnalysisOverride;
+  shockDecision: ShockDecision;
+  /** When the instructor last picked the decision; a one-off pick resets after the next analysis. */
+  shockDecisionSetAt: number;
   nibpCycleSec: number;
   alarmsEnabled: boolean;
   alarmLimits: AlarmLimits;
