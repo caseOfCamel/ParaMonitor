@@ -48,12 +48,16 @@ export interface ShockPlan {
 }
 
 /** The Host-owned scenario. Synced to every learner device. */
+/** Capnography waveform shape: square-topped normal, or the sloped "shark fin" of bronchospasm (asthma, COPD). */
+export type CapnoShape = 'normal' | 'bronchospasm';
+
 export interface Scenario {
   skin: SkinId;
   rhythm: RhythmId;
   rhythmSetAt: number;
   amplitude: number;
   artifact: Artifact;
+  capnoShape: CapnoShape;
   vitals: Vitals;
   vitalsFrom: Vitals;
   trendStartAt: number;

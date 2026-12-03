@@ -19,6 +19,7 @@ export function defaultScenario(now: number): Scenario {
     rhythmSetAt: now,
     amplitude: 1,
     artifact: 'none',
+    capnoShape: 'normal',
     vitals: { ...DEFAULT_VITALS },
     vitalsFrom: { ...DEFAULT_VITALS },
     trendStartAt: now,
@@ -49,6 +50,7 @@ export function normalizeScenario(raw: Partial<Scenario> | null | undefined, now
   return {
     ...d,
     ...rest,
+    capnoShape: rest.capnoShape === 'bronchospasm' ? 'bronchospasm' : 'normal',
     shockDecision: rest.shockDecision === 'shock' || rest.shockDecision === 'noShock' ? rest.shockDecision : 'random',
     vitals: { ...d.vitals, ...raw.vitals },
     vitalsFrom: { ...d.vitalsFrom, ...(raw.vitalsFrom ?? raw.vitals) },

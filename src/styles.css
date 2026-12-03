@@ -602,7 +602,19 @@ details summary {
 }
 .preset button:first-child {
   flex: 1;
+  min-width: 0;
   text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.preset-name {
+  font-weight: 600;
+}
+.preset-vitals {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .members {
   list-style: none;
