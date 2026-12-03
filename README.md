@@ -84,6 +84,10 @@ tabs of the same browser only. That is handy for trying it out and for developme
 6. **Defib pads applied** is yours to judge, not the learner's. Until you tick it, the device shows
    CHECK PADS / CONNECT ELECTRODES and refuses Analyze, Charge and Shock. With pads on, the ECG
    shows through the pads even if 3-lead is off. Unticking it during a charge disarms the device.
+   The device powers up in **AED mode** and runs the real rescue cycle on its own:
+   pads on → *Analyzing, stand clear* → shock advised → auto-charge → *Push shock* → shock →
+   *Begin CPR* with a 2:00 countdown → re-analyze → … A no-shock result also goes straight to
+   CPR with a fresh 2:00. Learners can still press Analyze during CPR, or switch to Manual mode.
 7. Restart the **Scenario clock** when the case begins. Time to first shock is measured from it.
 8. **Export CSV** at the end for debriefing.
 

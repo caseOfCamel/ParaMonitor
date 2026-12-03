@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { initialDeviceState, reduce, type DeviceEvent, type DeviceState, type Effect } from './deviceMachine';
+import { CPR_MS, initialDeviceState, reduce, type DeviceEvent, type DeviceState, type Effect } from './deviceMachine';
 import type { AnalysisResult } from './analysis';
 
 function run(state: DeviceState, events: DeviceEvent[], result: AnalysisResult = 'shock') {
@@ -110,10 +110,48 @@ describe('device state machine', () => {
     expect(timers.at(-1)).toMatchObject({ event: { type: 'DISARM', reason: 'timeout' }, ms: 60_000 });
   });
 
-  it('no shock advised returns to idle on reset', () => {
-    const { s } = run(withPads('aed'), [{ type: 'ANALYZE' }, { type: 'ANALYSIS_ELAPSED' }], 'noShock');
-    expect(s.phase).toBe('noShockAdvised');
-    expect(run(s, [{ type: 'RESET' }]).s.phase).toBe('idle');
+  it('AED: no shock advised starts a 2-minute CPR period', () => {
+    const { s, effects } = run(withPads('aed'), [{ type: 'ANALYZE' }, { type: 'ANALYSIS_ELAPSED' }], 'noShock');
+    expect(s.phase).toBe('cpr');
+    expect(s.message).toMatch(/NO SHOCK ADVISED - BEGIN CPR/);
+    expect(s.cprUntil! - s.phaseSince).toBe(CPR_MS);
+    expect(effects.at(-1)).toMatchObject({ kind: 'timer', event: { type: 'CPR_DONE' }, ms: 120_000 });
+  });
+
+  it('AED: shock advised auto-charges, prompts shock, then starts CPR', () => {
+    const charged = run(withPads('aed'), [{ type: 'ANALYZE' }, { type: 'ANALYSIS_ELAPSED' }, { type: 'CHARGE_DONE' }], 'shock');
+    expect(charged.s.phase).toBe('charged');
+    expect(charged.s.message).toMatch(/PUSH SHOCK/);
+    const { s, effects } = run(charged.s, [{ type: 'SHOCK' }]);
+    expect(s.phase).toBe('cpr');
+    expect(s.shockCount).toBe(1);
+    expect(effects.some((e) => e.kind === 'deliverShock')).toBe(true);
+    expect(effects.at(-1)).toMatchObject({ kind: 'timer', event: { type: 'CPR_DONE' } });
+  });
+
+  it('AED: when the CPR period ends it re-analyzes automatically', () => {
+    const cpr = run(withPads('aed'), [{ type: 'ANALYZE' }, { type: 'ANALYSIS_ELAPSED' }], 'noShock').s;
+    const { s, effects } = run(cpr, [{ type: 'CPR_DONE' }]);
+    expect(s.phase).toBe('analyzing');
+    expect(s.cprUntil).toBeNull();
+    expect(effects).toContainEqual({ kind: 'log', type: 'analyze', detail: 'Auto-analysis (2 min CPR complete)' });
+  });
+
+  it('AED: CPR period ending without pads asks for electrodes instead', () => {
+    const cpr = run(withPads('aed'), [{ type: 'ANALYZE' }, { type: 'ANALYSIS_ELAPSED' }], 'noShock').s;
+    const { s } = run({ ...cpr, padsAttached: false }, [{ type: 'CPR_DONE' }]);
+    expect(s.phase).toBe('idle');
+    expect(s.message).toBe('CONNECT ELECTRODES');
+  });
+
+  it('pressing Analyze during CPR analyzes straight away', () => {
+    const cpr = run(withPads('aed'), [{ type: 'ANALYZE' }, { type: 'ANALYSIS_ELAPSED' }], 'noShock').s;
+    expect(run(cpr, [{ type: 'ANALYZE' }]).s.phase).toBe('analyzing');
+  });
+
+  it('an auto-analysis after pads are applied is logged as such', () => {
+    const { effects } = run(withPads('aed'), [{ type: 'ANALYZE', auto: 'pads' }]);
+    expect(effects).toContainEqual({ kind: 'log', type: 'analyze', detail: 'Auto-analysis (pads applied)' });
   });
 
   it('motion during analysis aborts back to idle', () => {

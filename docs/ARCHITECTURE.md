@@ -117,6 +117,7 @@ Security rules live in `database.rules.json`:
 
 * `CHARGE` is accepted from `idle`, `shockAdvised`, `noShockAdvised` (manual override) and
   `charged` (re-charge at a new energy).
+* AED mode: pads applied (by the instructor) or power-on with pads triggers `ANALYZE {auto:'pads'}`. Shock delivered or no shock advised → phase `cpr` with a 2-minute `CPR_DONE` timer, which re-analyzes (`ANALYZE {auto:'cpr'}`), or asks for electrodes if pads were removed.
 * `ANALYZE`, `CHARGE` and `SHOCK` are refused with a "CONNECT PADS" prompt when pads are off.
 * `SET_ENERGY` while `charged` disarms (as real devices do) and the user must re-charge.
 * Mode `aed` auto-charges on shock advised; mode `manual` waits for the user.

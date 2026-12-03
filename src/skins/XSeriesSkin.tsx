@@ -89,6 +89,7 @@ export function XSeriesSkin({ view }: { view: DeviceView }) {
             </div>
 
             <div className="zx-waves">
+              <CprOverlay view={view} className="cpr-overlay zx-cpr" />
               <div className="zx-ch ecg">
                 <div className="zx-ch-label" style={{ color: C.ecg }}>
                   {d.ecgLead === 'PADS' ? 'PADS' : 'II'} <span>1.0 cm/mV</span>
@@ -251,6 +252,24 @@ export function XSeriesSkin({ view }: { view: DeviceView }) {
   );
 }
 
+/** Time left in the current CPR period, m:ss. */
+export function cprLeft(view: DeviceView): string {
+  const ms = Math.max(0, (view.device.cprUntil ?? view.now) - view.now);
+  const s = Math.ceil(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** Large CPR countdown shown over the waveforms during the 2-minute CPR period. */
+export function CprOverlay({ view, className }: { view: DeviceView; className: string }) {
+  if (view.device.phase !== 'cpr') return null;
+  return (
+    <div className={className} role="timer" aria-label="CPR time remaining">
+      <span>CPR</span>
+      <b>{cprLeft(view)}</b>
+    </div>
+  );
+}
+
 export function phaseLabel(view: DeviceView): string {
   const d = view.device;
   switch (d.phase) {
@@ -268,6 +287,8 @@ export function phaseLabel(view: DeviceView): string {
       return 'SHOCK DELIVERED';
     case 'disarmed':
       return 'DISARMED';
+    case 'cpr':
+      return `CPR ${cprLeft(view)}`;
     default:
       return d.mode === 'aed' ? 'AED READY' : 'MANUAL DEFIB';
   }

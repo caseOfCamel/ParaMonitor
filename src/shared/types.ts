@@ -114,7 +114,8 @@ export type EventType =
   | 'nibp'
   | 'conversion'
   | 'button'
-  | 'power';
+  | 'power'
+  | 'cpr';
 
 export interface LogEvent {
   at: number;
