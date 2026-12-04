@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CPR_MS, initialDeviceState, reduce, type DeviceEvent, type DeviceState, type Effect } from './deviceMachine';
+import { ANALYZE_REPROMPT_MS, CPR_MS, analyzePrompted, initialDeviceState, reduce, type DeviceEvent, type DeviceState, type Effect } from './deviceMachine';
 import type { AnalysisResult } from './analysis';
 
 function run(state: DeviceState, events: DeviceEvent[], result: AnalysisResult = 'shock') {
@@ -129,12 +129,31 @@ describe('device state machine', () => {
     expect(effects.at(-1)).toMatchObject({ kind: 'timer', event: { type: 'CPR_DONE' } });
   });
 
-  it('AED: when the CPR period ends it re-analyzes automatically', () => {
+  it('AED: when the CPR period ends it prompts to stop CPR and press Analyze, without analyzing', () => {
     const cpr = run(withPads('aed'), [{ type: 'ANALYZE' }, { type: 'ANALYSIS_ELAPSED' }], 'noShock').s;
     const { s, effects } = run(cpr, [{ type: 'CPR_DONE' }]);
-    expect(s.phase).toBe('analyzing');
+    expect(s.phase).toBe('idle');
     expect(s.cprUntil).toBeNull();
-    expect(effects).toContainEqual({ kind: 'log', type: 'analyze', detail: 'Auto-analysis (2 min CPR complete)' });
+    expect(s.message).toBe('STOP CPR - PRESS ANALYZE');
+    expect(analyzePrompted(s)).toBe(true);
+    expect(effects).toContainEqual({ kind: 'speak', text: 'Stop C P R. Press analyze.' });
+    expect(effects).toContainEqual({ kind: 'log', type: 'cpr', detail: '2:00 CPR complete - Analyze prompted' });
+    expect(logs(effects)).not.toContain('analyze');
+    // pressing Analyze then runs the analysis and clears the prompt
+    const a = run(s, [{ type: 'ANALYZE' }]).s;
+    expect(a.phase).toBe('analyzing');
+    expect(analyzePrompted(a)).toBe(false);
+  });
+
+  it('AED: an unanswered Analyze prompt is spoken again until Analyze is pressed', () => {
+    const prompted = run(withPads('aed'), [{ type: 'PROMPT_ANALYZE' }]);
+    expect(prompted.effects.at(-1)).toMatchObject({ kind: 'timer', event: { type: 'PROMPT_ANALYZE', repeat: true }, ms: ANALYZE_REPROMPT_MS });
+    const again = run(prompted.s, [{ type: 'PROMPT_ANALYZE', repeat: true }]);
+    expect(again.effects).toContainEqual({ kind: 'speak', text: 'Press analyze.' });
+    expect(again.s.message).toBe('PRESS ANALYZE');
+    // once analysis has started, a stale re-prompt does nothing
+    const analyzing = run(prompted.s, [{ type: 'ANALYZE' }]).s;
+    expect(reduce(analyzing, { type: 'PROMPT_ANALYZE', repeat: true }, { now: 9999, analyze: () => 'shock' }).state).toBe(analyzing);
   });
 
   it('AED: CPR period ending without pads asks for electrodes instead', () => {
@@ -149,9 +168,30 @@ describe('device state machine', () => {
     expect(run(cpr, [{ type: 'ANALYZE' }]).s.phase).toBe('analyzing');
   });
 
-  it('an auto-analysis after pads are applied is logged as such', () => {
-    const { effects } = run(withPads('aed'), [{ type: 'ANALYZE', auto: 'pads' }]);
-    expect(effects).toContainEqual({ kind: 'log', type: 'analyze', detail: 'Auto-analysis (pads applied)' });
+  it('AED: pads applied prompts to press Analyze instead of analyzing', () => {
+    const { s, effects } = run(withPads('aed'), [{ type: 'PROMPT_ANALYZE' }]);
+    expect(s.phase).toBe('idle');
+    expect(s.message).toBe('PRESS ANALYZE');
+    expect(analyzePrompted(s)).toBe(true);
+    expect(effects).toContainEqual({ kind: 'speak', text: 'Press analyze.' });
+    expect(effects.some((e) => e.kind === 'timer' && e.event.type === 'ANALYSIS_ELAPSED')).toBe(false);
+  });
+
+  it('no Analyze prompt in manual mode, without pads, or mid-cycle', () => {
+    const manual = withPads('manual');
+    expect(reduce(manual, { type: 'PROMPT_ANALYZE' }, { now: 1, analyze: () => 'shock' }).state).toBe(manual);
+    const noPads = initialDeviceState(0, 200, 'aed');
+    expect(reduce(noPads, { type: 'PROMPT_ANALYZE' }, { now: 1, analyze: () => 'shock' }).state).toBe(noPads);
+    const cpr = run(withPads('aed'), [{ type: 'ANALYZE' }, { type: 'ANALYSIS_ELAPSED' }], 'noShock').s;
+    expect(reduce(cpr, { type: 'PROMPT_ANALYZE' }, { now: 1, analyze: () => 'shock' }).state).toBe(cpr);
+  });
+
+  it('removing pads or switching to manual clears the Analyze prompt', () => {
+    const prompted = run(withPads('aed'), [{ type: 'PROMPT_ANALYZE' }]).s;
+    expect(analyzePrompted(run(prompted, [{ type: 'PADS', attached: false }]).s)).toBe(false);
+    const manual = run(prompted, [{ type: 'SET_MODE', mode: 'manual' }]).s;
+    expect(analyzePrompted(manual)).toBe(false);
+    expect(manual.message).toBe('');
   });
 
   it('motion during analysis aborts back to idle', () => {

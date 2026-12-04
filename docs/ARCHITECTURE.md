@@ -71,6 +71,8 @@ rooms/
       alarmsEnabled: boolean
       alarmLimits: { hr:{low,high}, spo2:{low,high}, sys:{low,high}, rr:{low,high}, etco2:{low,high} }
       startedAt: number           scenario clock start (time-to-first-shock)
+      clockRunning: boolean       clock runs only after the instructor presses Start
+      pausedAt: number            when the clock was paused
     conversion/                   written by a User when a shock converts the rhythm
       rhythm: RhythmId            must equal scenario/shockPlan/toRhythm (rule-enforced)
       hr: number
@@ -117,7 +119,9 @@ Security rules live in `database.rules.json`:
 
 * `CHARGE` is accepted from `idle`, `shockAdvised`, `noShockAdvised` (manual override) and
   `charged` (re-charge at a new energy).
-* AED mode: pads applied (by the instructor) or power-on with pads triggers `ANALYZE {auto:'pads'}`. Shock delivered or no shock advised → phase `cpr` with a 2-minute `CPR_DONE` timer, which re-analyzes (`ANALYZE {auto:'cpr'}`), or asks for electrodes if pads were removed.
+* AED mode never analyzes on its own. Pads applied (by the instructor) or power-on with pads sends `PROMPT_ANALYZE`: message *PRESS ANALYZE*, `awaitingAnalyze` set (the Analyze key flashes), voice prompt repeated every 15 s until the learner presses Analyze. Shock delivered or no shock advised → phase `cpr` with a 2-minute `CPR_DONE` timer, which prompts *STOP CPR - PRESS ANALYZE* the same way, or asks for electrodes if pads were removed.
+* Vitals the instructor applies after choosing a pulseless rhythm or preset (`trendStartAt > rhythmSetAt`) win: with HR ≥ 1 the patient has a pulse, so HR, SpO2, pleth and NIBP read normally.
+* The scenario clock is `startedAt` + `clockRunning` + `pausedAt`; elapsed = (running ? now : pausedAt) − startedAt. A new room starts paused at 00:00. Ending a session deletes `rooms/$code` (host only); learner devices see the room vanish and show "session ended".
 * `ANALYZE`, `CHARGE` and `SHOCK` are refused with a "CONNECT PADS" prompt when pads are off.
 * `SET_ENERGY` while `charged` disarms (as real devices do) and the user must re-charge.
 * Mode `aed` auto-charges on shock advised; mode `manual` waits for the user.

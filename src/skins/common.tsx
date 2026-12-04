@@ -4,6 +4,9 @@ import { WaveformStrip } from '../waveform/WaveformStrip';
 
 export const dash = (v: number | null | undefined, digits = 0) => (v == null ? '---' : digits ? v.toFixed(digits) : String(v));
 
+/** LP15-style SpO2 readout: anything under 50 % shows as "<50", like the real monitor. */
+export const lpSpo2 = (v: number | null) => (v == null ? '---' : v < 50 ? '<50' : String(v));
+
 export function clock(now: number) {
   const d = new Date(now);
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });

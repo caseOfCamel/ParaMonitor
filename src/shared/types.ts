@@ -71,7 +71,14 @@ export interface Scenario {
   nibpCycleSec: number;
   alarmsEnabled: boolean;
   alarmLimits: AlarmLimits;
+  /** Scenario clock: elapsed = (clockRunning ? now : pausedAt) - startedAt. */
   startedAt: number;
+  /** The scenario clock only runs once the instructor presses Start. */
+  clockRunning: boolean;
+  /** When the clock was paused (meaningful while it is not running). */
+  pausedAt: number;
+  /** When the instructor last pressed Restart; learner monitors turn off when it changes. */
+  resetAt: number;
 }
 
 /** Written by a learner device when a shock converts the rhythm. */

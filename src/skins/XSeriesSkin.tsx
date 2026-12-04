@@ -1,5 +1,7 @@
 import type { DeviceView } from '../device/useDevice';
 import { WaveformStrip } from '../waveform/WaveformStrip';
+import { analyzePrompted } from '../engine/deviceMachine';
+import { clockElapsed } from '../shared/scenario';
 import { BootScreen, Key, Toast, alarmText, clock, dash, dateTime, elapsed, nibpText } from './common';
 
 export const XS_W = 1000;
@@ -72,7 +74,7 @@ export function XSeriesSkin({ view }: { view: DeviceView }) {
                 <span className="zx-mode">{device.mode === 'aed' ? 'AED' : 'Adult'}</span>
               )}
               <span className="zx-batt">100%</span>
-              <span className="zx-elapsed">{elapsed(view.now, s.startedAt)}</span>
+              <span className="zx-elapsed">{elapsed(clockElapsed(s, view.now), 0)}</span>
             </div>
             <div className={`zx-msg ${charged ? 'charged' : ''} ${device.message ? 'active' : ''}`}>
               {device.message || (view.now <= view.alarmsSilencedUntil ? 'ALARMS SILENCED' : '')}
@@ -228,7 +230,7 @@ export function XSeriesSkin({ view }: { view: DeviceView }) {
       <span className="zx-n n1">1</span>
       <span className="zx-n n2">2</span>
       <span className="zx-n n3">3</span>
-      <Key view={view} label="Analyze" onPress={view.actions.analyze} className="zx-analyze">ANALYZE</Key>
+      <Key view={view} label="Analyze" onPress={view.actions.analyze} className={`zx-analyze ${analyzePrompted(device) ? 'prompt' : ''}`}>ANALYZE</Key>
       <div className="zx-energy">
         <Key view={view} label="Energy up" onPress={() => view.actions.stepEnergy(1)} className="zx-eup">▲</Key>
         <span>ENERGY<br />SELECT</span>

@@ -14,6 +14,7 @@ import { pickDock } from '../skins/dock';
 export function UserPage({ backend, code }: { backend: SyncBackend; code: string }) {
   const [name, setName] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
+  const [ended, setEnded] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -36,8 +37,24 @@ export function UserPage({ backend, code }: { backend: SyncBackend; code: string
         Room {code} does not exist. <button onClick={() => navigate('/')}>Back</button>
       </div>
     );
+  if (ended)
+    return (
+      <div className="center-msg">
+        The instructor has ended this session. <button onClick={() => navigate('/')}>Main menu</button>
+      </div>
+    );
   if (!name) return <div className="center-msg">Joining room {code}…</div>;
-  return <Device backend={backend} code={code} name={name} />;
+  return (
+    <Device
+      backend={backend}
+      code={code}
+      name={name}
+      onEnded={() => {
+        backend.leaveRoom(code);
+        setEnded(true);
+      }}
+    />
+  );
 }
 
 function useWindowSize() {
@@ -93,8 +110,14 @@ function useNoScroll() {
   }, []);
 }
 
-function Device({ backend, code, name }: { backend: SyncBackend; code: string; name: string }) {
+function Device({ backend, code, name, onEnded }: { backend: SyncBackend; code: string; name: string; onEnded: () => void }) {
   const view = useDevice(backend, code, name);
+  // once the room has loaded, it disappearing means the instructor ended the session
+  const [seenRoom, setSeenRoom] = useState(false);
+  if (view.ready && !seenRoom) setSeenRoom(true);
+  useEffect(() => {
+    if (seenRoom && view.roomMissing) onEnded();
+  }, [seenRoom, view.roomMissing, onEnded]);
   const win = useWindowSize();
   const fs = useFullscreen();
   useNoScroll();

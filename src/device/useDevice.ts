@@ -156,6 +156,11 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
     return () => {
       engine.stop();
       audio.dispose();
+      // leaving the device (e.g. the session ended): nothing left may fire or speak
+      if (timerRef.current != null) window.clearTimeout(timerRef.current);
+      if (bootTimer.current != null) window.clearTimeout(bootTimer.current);
+      nibpTimers.current.forEach((t) => window.clearInterval(t));
+      window.speechSynthesis?.cancel();
     };
   }, [engine, audio]);
 
@@ -170,6 +175,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
       etco2: effective.vitals.etco2,
       spo2: effective.vitals.spo2,
       capnoShape: scenario.capnoShape,
+      pulse: effective.hasPulse,
     });
   }, [engine, scenario, effective]);
 
@@ -272,7 +278,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
       hrShown: v.hr,
       hrFromSpo2: v.hr && !ecgLead,
       // HR comes from the ECG when there is one, otherwise it is the pulse rate from the SpO2 probe.
-      hr: !v.hr ? null : ecgLead ? (info.countable ? Math.round(vit.hr) : null) : perfusing ? Math.round(vit.hr) : null,
+      hr: !v.hr ? null : ecgLead ? (info.countable || (effective.instructorVitals && vit.hr >= 1) ? Math.round(vit.hr) : null) : perfusing ? Math.round(vit.hr) : null,
       spo2Shown: v.spo2,
       spo2: v.spo2 && perfusing ? Math.round(vit.spo2) : null,
       pleth: v.pleth,
@@ -397,10 +403,8 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
   useEffect(() => {
     if (deviceRef.current.padsAttached === padsOn) return;
     dispatch({ type: 'PADS', attached: padsOn });
-    // An AED analyzes on its own as soon as it detects pads.
-    if (padsOn && powerRef.current === 'on' && deviceRef.current.mode === 'aed' && deviceRef.current.phase === 'idle') {
-      dispatch({ type: 'ANALYZE', auto: 'pads' });
-    }
+    // An AED that detects pads prompts the learner to press Analyze.
+    if (padsOn && powerRef.current === 'on') dispatch({ type: 'PROMPT_ANALYZE' });
   }, [padsOn, dispatch]);
 
   // --- actions --------------------------------------------------------------------------
@@ -423,8 +427,8 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
         bootTimer.current = null;
         setPower('on');
         powerRef.current = 'on';
-        // pads already on at power-up: an AED starts analyzing straight away
-        if (deviceRef.current.padsAttached && deviceRef.current.mode === 'aed') dispatch({ type: 'ANALYZE', auto: 'pads' });
+        // pads already on at power-up: prompt for Analyze
+        dispatch({ type: 'PROMPT_ANALYZE' });
       }, BOOT_MS);
       return;
     }
@@ -445,6 +449,16 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
     powerRef.current = 'off';
     log({ type: 'power', detail: 'Monitor turned off' });
   }, [audio, backend, defaultEnergy, log]);
+
+  // --- instructor pressed Restart: the monitor turns off, like starting a new call --------
+  const resetAt = scenario?.resetAt;
+  const lastReset = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (resetAt == null) return;
+    const prev = lastReset.current;
+    lastReset.current = resetAt;
+    if (prev !== undefined && resetAt !== prev && powerRef.current !== 'off') powerToggle();
+  }, [resetAt, powerToggle]);
 
   const actions: DeviceActions = useMemo(() => {
     /** Every key except ON does nothing while the monitor is off. */

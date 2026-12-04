@@ -2,8 +2,8 @@ import type { Scenario } from '../shared/types';
 
 /**
  * The parts of a scenario a preset stores (no timestamps).
- * `visibility` is optional: built-in presets leave "Procedures completed" alone, so learners
- * still have to attach each sensor when the instructor switches scenarios.
+ * Presets never store "Procedures completed": loading one unticks every procedure, so learners
+ * attach each sensor again. (`visibility` may linger in presets saved by older versions; it is ignored.)
  */
 export type PresetBody = Pick<
   Scenario,
@@ -137,7 +137,6 @@ export function presetFromScenario(name: string, s: Scenario): Preset {
       artifact: s.artifact,
       capnoShape: s.capnoShape,
       vitals: { ...s.vitals },
-      visibility: { ...s.visibility },
       shockPlan: { ...s.shockPlan },
       shockDecision: 'random',
       nibpCycleSec: s.nibpCycleSec,

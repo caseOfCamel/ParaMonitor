@@ -26,6 +26,8 @@ export class FirebaseBackend implements SyncBackend {
   private db: Database;
   private auth;
   private offset = 0;
+  /** Presence listeners per joined room, so leaving can stop them. */
+  private presence = new Map<string, () => void>();
 
   constructor(options: FirebaseOptions) {
     const app = initializeApp(options);
@@ -122,7 +124,8 @@ export class FirebaseBackend implements SyncBackend {
       name = `Learner ${n}`;
     }
     // Re-register every time the connection comes back so rejoining after a drop is automatic.
-    onValue(ref(this.db, '.info/connected'), async (s) => {
+    this.presence.get(code)?.();
+    const stop = onValue(ref(this.db, '.info/connected'), async (s) => {
       if (s.val() !== true) return;
       await onDisconnect(me).update({ online: false, lastSeen: serverTimestamp() });
       const member: Member = { name, joinedAt: this.serverNow(), online: true, lastSeen: this.serverNow() };
@@ -130,7 +133,20 @@ export class FirebaseBackend implements SyncBackend {
       if (current.exists()) await update(me, { name, online: true, lastSeen: member.lastSeen });
       else await set(me, member);
     });
+    this.presence.set(code, stop);
     return name;
+  }
+
+  leaveRoom(code: string): void {
+    this.presence.get(code)?.();
+    this.presence.delete(code);
+    void onDisconnect(ref(this.db, `rooms/${code}/members/${this.uid}`))
+      .cancel()
+      .catch(() => undefined);
+  }
+
+  async endRoom(code: string): Promise<void> {
+    await remove(ref(this.db, `rooms/${code}`));
   }
 
   subscribeMembers(code: string, cb: (members: Record<string, Member>) => void): Unsubscribe {

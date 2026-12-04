@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkAlarms, defaultScenario, effectiveState, interpolateVitals, normalizeScenario } from './scenario';
+import { checkAlarms, clockElapsed, defaultScenario, effectiveState, interpolateVitals, normalizeScenario } from './scenario';
 
 describe('scenario helpers', () => {
   it('interpolates a vitals trend linearly', () => {
@@ -41,9 +41,58 @@ describe('scenario helpers', () => {
   });
 
   it('normalises partial snapshots', () => {
-    const s = normalizeScenario({ rhythm: 'afib', visibility: { spo2: false } as never }, 0);
+    const s = normalizeScenario({ rhythm: 'afib', visibility: { spo2: true } as never }, 0);
     expect(s.rhythm).toBe('afib');
-    expect(s.visibility.spo2).toBe(false);
-    expect(s.visibility.ecg).toBe(true);
+    expect(s.visibility.spo2).toBe(true);
+    expect(s.visibility.ecg).toBe(false); // missing keys fall back to the default: not attached
+  });
+
+  it('a new room starts with no procedures completed, pads included', () => {
+    expect(Object.values(defaultScenario(0).visibility).every((v) => v === false)).toBe(true);
+  });
+});
+
+describe('scenario clock', () => {
+  it('a new room has the clock stopped at 00:00', () => {
+    const s = defaultScenario(1000);
+    expect(s.clockRunning).toBe(false);
+    expect(clockElapsed(s, 61_000)).toBe(0);
+  });
+
+  it('runs from Start, holds while paused, and carries on after resuming', () => {
+    const running = { startedAt: 10_000, clockRunning: true, pausedAt: 10_000 };
+    expect(clockElapsed(running, 40_000)).toBe(30_000);
+    const paused = { ...running, clockRunning: false, pausedAt: 40_000 };
+    expect(clockElapsed(paused, 100_000)).toBe(30_000);
+    // resume at t=100 s the way the host panel does: shift the start by the paused time
+    const resumed = { ...paused, clockRunning: true, startedAt: 100_000 - (paused.pausedAt - paused.startedAt) };
+    expect(clockElapsed(resumed, 105_000)).toBe(35_000);
+  });
+
+  it('rooms saved before Start/Pause existed keep a running clock', () => {
+    const s = normalizeScenario({ startedAt: 5000 }, 9000);
+    expect(s.clockRunning).toBe(true);
+    expect(clockElapsed(s, 9000)).toBe(4000);
+  });
+});
+
+describe('vitals after a pulseless preset', () => {
+  const vsa = { ...defaultScenario(0), rhythm: 'vf_coarse' as const, vitals: { hr: 0, spo2: 70, sys: 0, dia: 0, rr: 10, etco2: 15, temp: 36 }, rhythmSetAt: 1000, trendStartAt: 1000, trendDurationMs: 0 };
+
+  it('a pulseless preset on its own has no pulse', () => {
+    expect(effectiveState(vsa, null, 2000).hasPulse).toBe(false);
+  });
+
+  it('vitals the instructor applies afterwards win', () => {
+    const applied = { ...vsa, vitals: { ...vsa.vitals, hr: 95, spo2: 94, sys: 110, dia: 70 }, vitalsFrom: vsa.vitals, trendStartAt: 5000 };
+    const e = effectiveState(applied, null, 6000);
+    expect(e.instructorVitals).toBe(true);
+    expect(e.hasPulse).toBe(true);
+    expect(e.vitals.hr).toBe(95);
+  });
+
+  it('applying vitals with a heart rate of 0 keeps the patient pulseless', () => {
+    const applied = { ...vsa, vitals: { ...vsa.vitals, etco2: 20 }, vitalsFrom: vsa.vitals, trendStartAt: 5000 };
+    expect(effectiveState(applied, null, 6000).hasPulse).toBe(false);
   });
 });
