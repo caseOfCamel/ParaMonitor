@@ -13,6 +13,9 @@ import { LogoMark } from '../components/Logo';
 import { VersionTag } from '../components/VersionTag';
 import { PROCEDURES, doneProcedures, visibilityFor, type Procedure } from '../shared/procedures';
 import { BUILT_IN_PRESETS, loadUserPresets, presetFromScenario, saveUserPresets, type Preset } from './presets';
+import { NotesCard } from './NotesCard';
+import { chronological, loadNotes, noteDetail, saveNotes, type Note } from './notes';
+import { useFitHeight } from './useFitHeight';
 
 interface Props {
   backend: SyncBackend;
@@ -56,6 +59,13 @@ export function HostPanel({ backend, code }: Props) {
   const [userPresets, setUserPresets] = useState<Preset[]>(loadUserPresets);
   const [copied, setCopied] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  // instructor notes live on this device only (never Firebase, never shown to learners)
+  const [notes, setNotesState] = useState<Note[]>(() => loadNotes(code));
+  const setNotes = (next: Note[]) => {
+    setNotesState(next);
+    saveNotes(code, next);
+  };
+  const feedRef = useFitHeight();
   const scenarioRef = useRef<Scenario | null>(null);
   scenarioRef.current = scenario;
 
@@ -206,19 +216,29 @@ export function HostPanel({ backend, code }: Props) {
   };
   const endSession = async () => {
     hostLog({ type: 'scenario', detail: 'Session ended by instructor' });
+    saveNotes(code, []);
     // leave first, so this page doesn't flash "room does not exist" while the room is deleted
     navigate('/');
     await backend.endRoom(code).catch(() => undefined);
   };
 
-  /** Back to how a new room starts: clock stopped at 00:00, default vitals and rhythm, no procedures. */
-  const restartScenario = () => {
+  /**
+   * Reset: back to how a new room starts (clock stopped at 00:00, default vitals and rhythm, no
+   * procedures) and the instructor notes cleared.
+   */
+  const resetScenario = () => {
+    if (
+      notes.length > 0 &&
+      !window.confirm(`Reset the scenario? This also clears your ${notes.length} instructor note${notes.length === 1 ? '' : 's'}. Copy or download them first if you need them.`)
+    )
+      return;
+    setNotes([]);
     const t = backend.serverNow();
     const fresh = defaultScenario(t);
     // the device skin is the instructor's choice of monitor, not part of the patient
     write({ ...fresh, skin: scenario.skin, resetAt: t });
     setStaged(roundVitals(fresh.vitals));
-    hostLog({ type: 'scenario', detail: 'Scenario restarted: clock 00:00, vitals, rhythm, procedures and settings reset' });
+    hostLog({ type: 'scenario', detail: 'Scenario reset: clock 00:00, vitals, rhythm, procedures and settings reset' });
   };
 
   // which procedure puts each vital on the learner monitor
@@ -277,14 +297,17 @@ export function HostPanel({ backend, code }: Props) {
           <button onClick={pauseClock} disabled={!scenario.clockRunning}>
             Pause timer
           </button>
-          <button onClick={restartScenario} title="Reset the clock, vitals, rhythm, procedures and settings, and turn learner monitors off">
-            Restart
+          <button onClick={resetScenario} title="Reset the clock, vitals, rhythm, procedures, settings and instructor notes, and turn learner monitors off">
+            Reset
           </button>
         </div>
         <div className="host-end">
           {confirmEnd ? (
             <>
-              <span>End for all learners?{events.length > 0 ? ' Export the CSV first if you need it.' : ''}</span>
+              <span>
+                End for all learners?
+                {events.length > 0 || notes.length > 0 ? ` Export the CSV${notes.length > 0 ? ' or notes' : ''} first if you need ${notes.length > 0 ? 'them' : 'it'}.` : ''}
+              </span>
               <button className="danger" onClick={() => void endSession()}>
                 End session
               </button>
@@ -363,8 +386,8 @@ export function HostPanel({ backend, code }: Props) {
               <button onClick={() => applyVitals(trendSec || 30)}>Trend over</button>
               <input type="number" min={5} max={600} value={trendSec || 30} onChange={(e) => setTrendSec(Number(e.target.value))} className="v-num" aria-label="Trend seconds" />
               <span>s</span>
-              <button className="ghost" onClick={() => setStaged(roundVitals(eff.vitals))} title="Reset the sliders to the live values">
-                Reset
+              <button className="ghost" onClick={() => setStaged(roundVitals(eff.vitals))} title="Undo slider edits: put the sliders back to the live values">
+                Undo edits
               </button>
             </div>
             {vitalsPending && <p className="pending-note">Not on the monitor yet: press Apply now (or Enter) to send these vitals.</p>}
@@ -410,8 +433,20 @@ export function HostPanel({ backend, code }: Props) {
           </Collapsible>
         </div>
 
-        {/* ------------- column 2: monitor brand, shock, rhythm ------------- */}
+        {/* ------------- column 2: instructor notes, monitor brand ------------- */}
+        {/* (one column on a phone: the order is set in styles.css) */}
         <div className="host-col">
+          <NotesCard
+            code={code}
+            notes={notes}
+            clockMs={clockElapsed(scenario, now)}
+            stampNow={() => {
+              const at = backend.serverNow();
+              return { at, clockMs: clockElapsed(scenarioRef.current!, at) };
+            }}
+            onAdd={(n) => setNotes([...notes, n])}
+            onDelete={(id) => setNotes(notes.filter((n) => n.id !== id))}
+          />
           <section className="card primary-card">
             <h2>Monitor Brand</h2>
             <div className="seg big">
@@ -424,6 +459,10 @@ export function HostPanel({ backend, code }: Props) {
             </div>
           </section>
 
+        </div>
+
+        {/* ------------- column 3: shock, rhythm, learners, log ------------- */}
+        <div className="host-col">
           <section className="card primary-card">
             <h2>Shock settings</h2>
             <div className="field">
@@ -506,10 +545,6 @@ export function HostPanel({ backend, code }: Props) {
               </label>
             </div>
           </Collapsible>
-        </div>
-
-        {/* ------------- column 3: learners, log, secondary settings ------------- */}
-        <div className="host-col">
           <section className="card">
             <h2>
               Learners
@@ -535,7 +570,7 @@ export function HostPanel({ backend, code }: Props) {
             }
           >
             <div className="row">
-              <button className="primary" onClick={() => downloadText(`par2monitor-${code}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`, eventsToCsv(events, scenario.startedAt))}>
+              <button className="primary" onClick={() => downloadText(`par2monitor-${code}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`, eventsToCsv(events, scenario.startedAt, chronological(notes).map((n) => ({ at: n.at, clockMs: n.clockMs, detail: noteDetail(n) }))))}>
                 Export CSV
               </button>
               <button
@@ -547,7 +582,7 @@ export function HostPanel({ backend, code }: Props) {
                 Clear log
               </button>
             </div>
-            <ol className="feed">
+            <ol className="feed" ref={feedRef}>
               {[...events].reverse().map((e, i) => (
                 <li key={`${e.at}-${i}`} className={`ev ev-${e.type} ev-by-${e.role}`}>
                   <span className="ev-t">{fmtElapsed(e.at - scenario.startedAt)}</span>

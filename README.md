@@ -95,11 +95,17 @@ Every screen shows a small **v1.N** label (main menu, instructor panel, learner 
    A no-shock result also goes straight to CPR with a fresh 2:00. An unanswered prompt is
    repeated every 15 s. Learners can still press Analyze during CPR. There is no manual mode.
 7. The **Scenario clock** sits at 00:00 until you press **Start timer**. **Pause timer** holds it,
-   Start carries on from there. **Restart** resets the whole scenario: clock back to 00:00
+   Start carries on from there. **Reset** resets the whole scenario: clock back to 00:00
    and stopped, default vitals and rhythm, no procedures ticked, settings back to default (the
-   monitor brand stays), and every learner monitor turns off. Time to first shock is
+   monitor brand stays), instructor notes cleared (it asks first when there are notes), and
+   every learner monitor turns off. Time to first shock is
    measured from when it started.
-8. **Export CSV** at the end for debriefing.
+8. **Instructor notes** (under Procedures completed): type feedback as it happens and press
+   Enter. Each note is stamped with the scenario clock from when you started typing it (click
+   the `@ mm:ss` chip to restamp it to now) and can be tagged *Did well* or *To improve*.
+   Notes stay on the instructor's device only: they are not sent to Firebase and learners never
+   see them. Copy or Download them at the end; they are also in the CSV export as `note` rows.
+9. **Export CSV** at the end for debriefing.
 
 Learners who lose connection can reload the page. They rejoin the same room automatically and
 keep their learner number.
