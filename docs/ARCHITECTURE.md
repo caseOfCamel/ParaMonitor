@@ -162,12 +162,14 @@ loop per strip.
 
 ## 6. Solo practice: case files and the results checker
 
-Solo practice runs the course's scenario cases without an instructor. Phase 1 (this code) is
-the data format and the checker; there are no screens yet.
+Solo practice runs the course's scenario cases without an instructor. `src/cases` is the data
+format and the checker (phase 1); `src/solo` is the engine and the screens (phase 2).
 
 **Privacy.** The course cases are private. Case files are never committed to this repo or
 bundled into the app. They live in a folder outside the repo (by default `../paramonitor-cases`
-next to it) and, once phase 2 lands, in the database under the course access code. The only
+next to it) and in the database at `courses/<access code>/cases`. The rules let a signed-in
+device read only that path for a code it names; `courses` itself can't be read or listed, and
+nothing can be written from the app. The only
 cases in the repo are the fictional fixtures in `src/cases/fixtures` (numbered 9.9.x). The
 validator rejects any case file that contains an email address or a field it doesn't know.
 
@@ -194,3 +196,27 @@ validator rejects any case file that contains an email address or a field it doe
 exactly the targets it lists and be flagged critical for exactly the items it lists; if the case
 uses a directive, at least one critical directive error is required. Run `npm run check-cases`
 (or set `CASES_DIR`) to check the real case files before uploading them.
+
+**Uploading cases.** Put the case files in `../paramonitor-cases`, run `npm run check-cases`
+(it writes `../paramonitor-cases/upload/cases.json` when every case passes), then
+`firebase database:set /courses/<access code>/cases ../paramonitor-cases/upload/cases.json`.
+The upload replaces the whole case list for that code. Keys are case numbers with dashes
+(`1.12.1` → `1-12-1`) because database keys can't contain dots. Self-tests are left out of the
+upload. In local demo mode (no Firebase), cases are read from localStorage
+`paramonitor:course:<code>` instead, for testing only.
+
+**Solo screens** (`src/solo`):
+
+- `SoloPage.tsx`: course code (remembered on the device), then the picker: random, random by
+  category, or by case number; monitor choice and Hints (off by default). Random and category
+  picks keep the case title hidden until the debrief and skip recently played cases.
+- `soloRoom.ts`: an in-memory room, so the existing monitor (`useDevice` + skins) runs a case
+  unchanged; the monitor's own log events (Analyze, Shock, AED prompts, NIBP) come back to the
+  engine as run events (`timeline.ts`).
+- `engine.ts`: `SoloEngine` keeps the run log, fires the case's rules (each once) and returns
+  state transitions for the page to apply to the monitor (rhythm, trended vitals, capnography,
+  and the AED advisory for the rhythm). Answers and exam findings come from the case, the
+  current state and the variation.
+- `SoloRun.tsx`: monitor plus the patient panel (assess, ask, sensors and CPR, airway, trauma,
+  calls). Attaching a sensor reveals it on the monitor and records what it reads.
+- `Debrief.tsx`: critical items, missed, hit, Directive checks, timeline and teaching points.

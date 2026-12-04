@@ -34,6 +34,13 @@
           }
         }
       }
+    },
+    "courses": {
+      "$code": {
+        "cases": {
+          ".read": "auth != null"
+        }
+      }
     }
   }
 }

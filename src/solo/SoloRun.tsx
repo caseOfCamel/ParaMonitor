@@ -1,0 +1,298 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ACTIONS, ASSESSMENTS, CATEGORIES, QUESTIONS, type ActionId, type AssessmentId, type QuestionId } from '../cases/catalog';
+import { fmtSec, RunView } from '../cases/runView';
+import type { CaseFile, MeasuredVital, RunEvent } from '../cases/types';
+import { useDevice } from '../device/useDevice';
+import { rhythmAdvisory } from '../engine/analysis';
+import { visibilityFor, type ProcedureId } from '../shared/procedures';
+import { DEFAULT_VITALS, NONE_VISIBLE, defaultScenario, effectiveState, interpolateVitals } from '../shared/scenario';
+import type { RhythmId, Scenario, SkinId, Vitals } from '../shared/types';
+import { FitToScreen } from '../skins/FitToScreen';
+import { LP15Skin, LP_H, LP_W } from '../skins/LP15Skin';
+import { XSeriesSkin, XS_H, XS_TOP, XS_W } from '../skins/XSeriesSkin';
+import { dueHint, SENSOR_ACTIONS, SoloEngine, type Message, type Transition } from './engine';
+import type { Attempt } from './SoloPage';
+import { SOLO_CODE, SoloRoom } from './soloRoom';
+import { fromMonitorEvent } from './timeline';
+
+const decisionFor = (r: RhythmId) => (rhythmAdvisory(r) === 'shock' ? 'shock' : 'noShock');
+
+function initialScenario(file: CaseFile, skin: SkinId, now: number): Scenario {
+  const s0 = file.states[0];
+  const vitals = { ...DEFAULT_VITALS, ...s0.vitals } as Vitals;
+  return {
+    ...defaultScenario(now),
+    skin,
+    rhythm: s0.rhythm,
+    rhythmSetAt: now,
+    capnoShape: s0.capno ?? 'normal',
+    vitals,
+    vitalsFrom: vitals,
+    trendStartAt: now,
+    trendDurationMs: 0,
+    visibility: { ...NONE_VISIBLE },
+    shockDecision: decisionFor(s0.rhythm),
+    shockDecisionSetAt: now,
+  };
+}
+
+const GROUPS: { title: string; actions: ActionId[] }[] = [
+  { title: 'Airway and breathing', actions: ['position', 'suction', 'opa', 'npa', 'pocket_mask', 'bvm', 'o2_nc', 'o2_nrb', 'coach_breathing'] },
+  { title: 'Bleeding and trauma', actions: ['direct_pressure', 'hemostatic', 'tourniquet', 'stabilize_object', 'moist_dressing', 'eye_shield', 'splint', 'smr'] },
+  { title: 'Calls and transport', actions: ['backup', 'transport', 'notify'] },
+];
+const SENSORS: ActionId[] = ['pads', 'leads', 'spo2_probe', 'bp_cuff', 'etco2_line', 'temp_probe'];
+const ACTION_LABEL: Partial<Record<ActionId, string>> = { backup: 'Call 911 / backup', pads: 'Apply defib pads', leads: 'Attach 3-lead ECG', spo2_probe: 'Attach SpO2 probe', bp_cuff: 'Put on BP cuff', etco2_line: 'Connect EtCO2', temp_probe: 'Attach temp probe' };
+const EXAM: AssessmentId[] = ['scene', 'loa', 'airway', 'breathing', 'pulse', 'skin', 'gcs', 'pupils', 'auscultate', 'head_to_toe', 'wound', 'csm', 'bgl', 'gag'];
+const HISTORY: QuestionId[] = Object.keys(QUESTIONS) as QuestionId[];
+
+/** Vitals each sensor lets the student read. */
+const SENSOR_READS: Partial<Record<ProcedureId, MeasuredVital[]>> = { leads: ['hr'], spo2: ['spo2', 'hr'], etco2: ['etco2', 'rr'], temp: ['temp'] };
+
+export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (events: RunEvent[]) => void; onQuit: () => void }) {
+  const { file, variation, skin, hints, mode } = attempt;
+  const room = useMemo(() => new SoloRoom(initialScenario(file, skin, Date.now())), [file, skin]);
+  const engine = useMemo(() => new SoloEngine(file, variation), [file, variation]);
+  const view = useDevice(room, SOLO_CODE, 'Solo');
+  const [startAt, setStartAt] = useState<number | null>(null);
+  const startRef = useRef<number | null>(null);
+  const [feed, setFeed] = useState<Message[]>([]);
+  const [attached, setAttached] = useState<Set<ProcedureId>>(new Set());
+  const [cpr, setCpr] = useState(false);
+  const [hint, setHint] = useState<string | null>(null);
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const [, setVersion] = useState(0);
+
+  const tNow = useCallback(() => (startRef.current == null ? 0 : Math.max(0, Math.round((Date.now() - startRef.current) / 1000))), []);
+  const say = useCallback((m: Message | null) => m && setFeed((f) => [m, ...f]), []);
+
+  const apply = useCallback(
+    (transitions: Transition[]) => {
+      for (const tr of transitions) {
+        const now = Date.now();
+        room.update((s) => ({
+          ...s,
+          rhythm: tr.to.rhythm,
+          rhythmSetAt: s.rhythm === tr.to.rhythm ? s.rhythmSetAt : now,
+          vitalsFrom: interpolateVitals(s, now),
+          vitals: engine.targetVitals(),
+          trendStartAt: now,
+          trendDurationMs: tr.overSec * 1000,
+          capnoShape: tr.to.capno ?? file.states[0].capno ?? 'normal',
+          shockDecision: decisionFor(tr.to.rhythm),
+          shockDecisionSetAt: now,
+        }));
+        if (tr.to.update) say({ t: tr.t, kind: 'update', title: 'Patient', text: tr.to.update });
+      }
+    },
+    [room, engine, file, say],
+  );
+
+  const current = useCallback(() => effectiveState(room.current, null, Date.now()), [room]);
+
+  const record = useCallback(
+    (ev: RunEvent) => {
+      if (startRef.current == null) return;
+      apply(engine.record(ev));
+      const eff = current();
+      say(engine.describe(ev, eff.vitals, eff.hasPulse));
+      setVersion((v) => v + 1);
+    },
+    [apply, engine, current, say],
+  );
+
+  const measure = useCallback(
+    (vitals: MeasuredVital[]) => {
+      const eff = current();
+      for (const v of vitals) {
+        if ((v === 'hr' || v === 'spo2') && !eff.hasPulse) continue;
+        const raw = eff.vitals[v];
+        record({ t: tNow(), kind: 'measure', vital: v, value: v === 'temp' ? Math.round(raw * 10) / 10 : Math.round(raw) });
+      }
+    },
+    [current, record, tNow],
+  );
+
+  // the monitor's own events (Analyze, Shock, AED prompts, NIBP readings)
+  useEffect(() => room.onEvent((e) => {
+    const ev = fromMonitorEvent(e, tNow());
+    if (ev) record(ev);
+  }), [room, record, tNow]);
+
+  // the clock: time rules, timed updates and hints
+  useEffect(() => {
+    if (startAt == null) return;
+    const id = window.setInterval(() => {
+      const t = tNow();
+      const { transitions, updates } = engine.tick(t);
+      apply(transitions);
+      updates.forEach(say);
+      if (hints) setHint(dueHint(file.targets, new RunView(engine.c, engine.events), t));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [startAt, engine, apply, say, hints, file, tNow]);
+
+  const begin = () => {
+    const now = Date.now();
+    startRef.current = now;
+    setStartAt(now);
+    room.update((s) => ({ ...s, clockRunning: true, startedAt: now, pausedAt: now }));
+    say({ t: 0, kind: 'note', title: 'Patient contact', text: 'The clock is running.' });
+  };
+
+  const doAction = (id: ActionId) => {
+    const proc = SENSOR_ACTIONS[id];
+    if (proc) {
+      if (attached.has(proc)) return;
+      const next = new Set(attached).add(proc);
+      setAttached(next);
+      room.update((s) => ({ ...s, visibility: visibilityFor(next) }));
+      record({ t: tNow(), kind: 'do', id });
+      measure(SENSOR_READS[proc] ?? []);
+      return;
+    }
+    record({ t: tNow(), kind: 'do', id });
+    say({ t: tNow(), kind: 'note', title: 'Done', text: ACTIONS[id] });
+  };
+
+  const toggleCpr = () => {
+    const on = !cpr;
+    setCpr(on);
+    room.update((s) => ({ ...s, artifact: on ? 'cpr' : 'none' }));
+    record({ t: tNow(), kind: 'do', id: on ? 'cpr_start' : 'cpr_stop' });
+  };
+
+  const assess = (id: AssessmentId) => {
+    record({ t: tNow(), kind: 'assess', id });
+    if (id === 'pulse') measure(['hr']);
+    if (id === 'breathing') measure(['rr']);
+  };
+
+  const end = () => {
+    record({ t: tNow(), kind: 'end' });
+    onEnd([...engine.events]);
+  };
+
+  const lp = skin === 'lp15';
+  const started = startAt != null;
+  const clock = started ? fmtSec((view.now - startAt) / 1000) : '0:00';
+  const label = mode === 'number' ? `${file.id} · ${file.title}` : `${CATEGORIES[file.category]} case`;
+
+  return (
+    <div className="solo-run" onPointerDown={() => view.actions.unlockAudio()}>
+      <div className="sr-bar">
+        <span className="sr-case">{label}</span>
+        <span className="sr-clock" aria-label="Scenario clock">{clock}</span>
+        {hints && <span className="sr-badge">Hints on</span>}
+        <button onClick={view.actions.toggleMute}>{view.muted ? 'Unmute' : 'Mute'}</button>
+        {started &&
+          (confirmEnd ? (
+            <>
+              <button className="primary" onClick={end}>
+                End and debrief
+              </button>
+              <button onClick={() => setConfirmEnd(false)}>Keep going</button>
+            </>
+          ) : (
+            <button onClick={() => setConfirmEnd(true)}>End scenario</button>
+          ))}
+        <button className="ghost" onClick={onQuit}>
+          Quit
+        </button>
+      </div>
+      <div className="sr-body">
+        <div className="sr-monitor">
+          {lp ? (
+            <FitToScreen width={LP_W} height={LP_H}>
+              <LP15Skin view={view} />
+            </FitToScreen>
+          ) : (
+            <FitToScreen width={XS_W} height={XS_H - XS_TOP} offsetY={XS_TOP}>
+              <XSeriesSkin view={view} />
+            </FitToScreen>
+          )}
+        </div>
+        <aside className="sr-panel">
+          <div className="sr-dispatch">
+            <h3>Dispatch</h3>
+            <p>{file.dispatch}</p>
+            {!started && (
+              <button className="primary big" onClick={begin}>
+                Arrive at the patient (start the clock)
+              </button>
+            )}
+          </div>
+          {started && (
+            <>
+              {/* stays in view while the student scrolls the buttons, so every answer is seen */}
+              <div className="sr-sticky">
+                {hint && <div className="sr-hint">Hint: {hint}</div>}
+                <div className="sr-feed" aria-live="polite">
+                  {feed.map((m, i) => (
+                    <div key={feed.length - i} className={`sr-msg sr-msg-${m.kind}`}>
+                      <span className="sr-t">{fmtSec(m.t)}</span> <b>{m.title}:</b> {m.text}
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <details open>
+                <summary>Assess</summary>
+                <div className="sr-grid">
+                  {EXAM.map((id) => (
+                    <button key={id} onClick={() => assess(id)}>
+                      {ASSESSMENTS[id]}
+                    </button>
+                  ))}
+                </div>
+              </details>
+              <details>
+                <summary>Ask</summary>
+                <div className="sr-grid">
+                  {HISTORY.map((id) => (
+                    <button key={id} onClick={() => record({ t: tNow(), kind: 'ask', id })}>
+                      {QUESTIONS[id]}
+                    </button>
+                  ))}
+                </div>
+              </details>
+              <details open>
+                <summary>Monitor and CPR</summary>
+                <div className="sr-grid">
+                  {SENSORS.map((id) => {
+                    const on = attached.has(SENSOR_ACTIONS[id]!);
+                    return (
+                      <button key={id} className={on ? 'on' : ''} disabled={on} onClick={() => doAction(id)}>
+                        {on ? `✓ ${ACTIONS[id]}` : ACTION_LABEL[id] ?? ACTIONS[id]}
+                      </button>
+                    );
+                  })}
+                  <button className={cpr ? 'on' : ''} onClick={toggleCpr}>
+                    {cpr ? 'Stop CPR' : 'Start CPR'}
+                  </button>
+                  <button onClick={() => doAction('switch_compressor')}>{ACTIONS.switch_compressor}</button>
+                </div>
+                <p className="sr-note">Analyze and Shock are on the monitor. Turn it on first.</p>
+              </details>
+              {GROUPS.map((g) => (
+                <details key={g.title}>
+                  <summary>{g.title}</summary>
+                  <div className="sr-grid">
+                    {g.actions.map((id) => (
+                      <button key={id} onClick={() => doAction(id)}>
+                        {ACTION_LABEL[id] ?? ACTIONS[id]}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              ))}
+              <details>
+                <summary>Medications</summary>
+                <p className="sr-note">Medication Directive checks come in the next update.</p>
+              </details>
+            </>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

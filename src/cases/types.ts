@@ -171,8 +171,11 @@ export interface CaseFile {
   rules: Rule[];
   targets: Target[];
   variations?: Variation[];
+  /** Timed messages that don't change the patient, e.g. "A second bystander offers to help". */
+  updates?: { atSec: number; text: string }[];
   /** Reflection questions for the debrief. */
   teachingPoints: string[];
+  /** Required in the case file; removed before upload, so cases loaded in the app don't have it. */
   selfTest: SelfTest;
 }
 
