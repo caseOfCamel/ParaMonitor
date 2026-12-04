@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { cleanUpMyRooms, rememberRoom } from '../host/myRooms';
 import { defaultScenario } from '../shared/scenario';
 import { ROOM_CODE_LENGTH, normalizeCode, type SyncBackend } from '../sync';
 import { navigate } from '../nav';
@@ -10,11 +11,17 @@ export function Landing({ backend }: { backend: SyncBackend }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  // delete this device's own rooms that were never ended and are more than a day old
+  useEffect(() => {
+    void cleanUpMyRooms(backend);
+  }, [backend]);
+
   const host = async () => {
     setBusy(true);
     setErr(null);
     try {
       const c = await backend.createRoom('Training session', defaultScenario(backend.serverNow()));
+      rememberRoom(c, backend.serverNow());
       navigate(`/host/${c}`);
     } catch (e) {
       setErr((e as Error).message);

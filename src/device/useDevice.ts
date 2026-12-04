@@ -4,7 +4,7 @@ import { initialDeviceState, reduce, type DeviceEvent, type DeviceState, type Ef
 import { useTimeUp } from '../audio/useTimeUp';
 import { DeviceAudio } from '../audio/audio';
 import { rhythmInfo } from '../shared/rhythms';
-import { checkAlarms, effectiveState, meanArterial, type AlarmState, type EffectiveState } from '../shared/scenario';
+import { checkAlarms, clockElapsed, effectiveState, meanArterial, type AlarmState, type EffectiveState } from '../shared/scenario';
 import type { Conversion, RoomMeta, Scenario } from '../shared/types';
 import type { NewEvent, SyncBackend } from '../sync/backend';
 import { MonitorEngine } from '../waveform/engine';
@@ -184,8 +184,10 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
   const log = useCallback(
     (ev: Omit<NewEvent, 'who' | 'role'>) => {
       const s = scenarioRef.current;
-      const eff = s ? effectiveState(s, conversionRef.current, backend.serverNow()) : null;
-      void backend.pushEvent(code, { who: name, role: 'user', rhythm: eff?.rhythm, ...ev }).catch(() => undefined);
+      const t = backend.serverNow();
+      const eff = s ? effectiveState(s, conversionRef.current, t) : null;
+      const clock = s ? clockElapsed(s, t) : undefined;
+      void backend.pushEvent(code, { who: name, role: 'user', rhythm: eff?.rhythm, clock, ...ev }).catch(() => undefined);
     },
     [backend, code, name],
   );
@@ -400,6 +402,15 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
 
   useEffect(() => () => nibpTimers.current.forEach((t) => window.clearInterval(t)), []);
 
+  // Cuff taken off: any measurement stops and the old reading goes away.
+  const cuffOn = !!scenario?.visibility.nibp;
+  useEffect(() => {
+    if (cuffOn) return;
+    nibpTimers.current.forEach((t) => window.clearInterval(t));
+    nibpTimers.current = [];
+    setNibp((n) => (n.status === 'idle' && !n.reading ? n : { status: 'idle', cuff: 0, reading: null }));
+  }, [cuffOn]);
+
   // --- join ---------------------------------------------------------------------------
   useEffect(() => {
     log({ type: 'join', detail: `${name} joined` });
@@ -477,11 +488,19 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
     return {
       power: powerToggle,
       analyze: on(() => dispatch({ type: 'ANALYZE' })),
-      charge: on(() => dispatch({ type: 'CHARGE' })),
+      charge: on(() => {
+        // An AED only charges itself after "shock advised"; note the press for the debrief.
+        if (deviceRef.current.mode === 'aed') log({ type: 'button', detail: 'Charge pressed in AED mode (no effect)' });
+        dispatch({ type: 'CHARGE' });
+      }),
       shock: on(() => dispatch({ type: 'SHOCK' })),
       disarm: on(() => dispatch({ type: 'DISARM' })),
       setEnergy: on((j: number) => dispatch({ type: 'SET_ENERGY', joules: j })),
       stepEnergy: on((dir: 1 | -1) => {
+        if (deviceRef.current.mode === 'aed') {
+          log({ type: 'button', detail: 'Energy select pressed in AED mode (no effect)' });
+          return;
+        }
         const cur = deviceRef.current.energy;
         const idx = ENERGY_STEPS.findIndex((e) => e >= cur);
         const i = idx < 0 ? ENERGY_STEPS.length - 1 : ENERGY_STEPS[idx] === cur ? idx + dir : dir > 0 ? idx : idx - 1;

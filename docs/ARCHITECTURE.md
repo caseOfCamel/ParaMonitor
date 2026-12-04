@@ -95,7 +95,14 @@ Security rules live in `database.rules.json`:
 * Only the Host (`meta/hostUid`) can write `scenario`.
 * Any signed-in member can write `conversion`, but only to the rhythm the Host pre-set.
 * `events` are append-only (`!data.exists()`), and each event must carry the writer's uid.
-* `members/{uid}` is writable only by that uid.
+* `members/{uid}` is writable only by that uid (or the Host), and only while the room exists
+  (has `meta`), so a learner who reconnects after the room ended can't leave an orphan behind.
+* Rooms are deleted when the Host ends them. Each instructor device also remembers the rooms
+  it created (`src/host/myRooms.ts`) and deletes its own rooms older than a day the next time
+  the app opens, so rooms whose tab was just closed don't stay in the database for ever.
+* Events carry `clock`, the scenario clock when they happened, so the log and CSV match the
+  clock across pauses.
+* AED mode ignores Charge and energy select: only a "shock advised" analysis charges.
 
 ## 3. Device state machine
 

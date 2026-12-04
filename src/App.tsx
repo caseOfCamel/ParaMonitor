@@ -1,26 +1,18 @@
 import { useEffect, useState } from 'react';
 import { getBackend, type SyncBackend } from './sync';
+import { navigate } from './nav';
+import { parseRoute, type Route } from './route';
 import { Landing } from './pages/Landing';
 import { HostPage } from './pages/HostPage';
 import { UserPage } from './pages/UserPage';
 
-type Route = { page: 'landing' } | { page: 'host'; code: string } | { page: 'join'; code: string };
-
-function parse(hash: string): Route {
-  const m = hash.replace(/^#\/?/, '').split('/');
-  if (m[0] === 'host' && m[1]) return { page: 'host', code: m[1].toUpperCase() };
-  if (m[0] === 'join' && m[1]) return { page: 'join', code: m[1].toUpperCase() };
-  return { page: 'landing' };
-}
-
-
 export function App() {
-  const [route, setRoute] = useState<Route>(() => parse(location.hash));
+  const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
   const [backend, setBackend] = useState<SyncBackend | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const onHash = () => setRoute(parse(location.hash));
+    const onHash = () => setRoute(parseRoute(location.hash));
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -33,6 +25,12 @@ export function App() {
   if (!backend) return <div className="center-msg">Connecting…</div>;
 
   switch (route.page) {
+    case 'badCode':
+      return (
+        <div className="center-msg">
+          “{route.code}” is not a room code. Room codes are 4 letters. <button onClick={() => navigate('/')}>Back</button>
+        </div>
+      );
     case 'host':
       return <HostPage backend={backend} code={route.code} />;
     case 'join':

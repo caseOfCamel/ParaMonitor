@@ -1,4 +1,4 @@
-import type { Conversion, LogEvent, Member, RoomSnapshot, Scenario } from '../shared/types';
+import type { Conversion, LogEvent, Member, RoomMeta, RoomSnapshot, Scenario } from '../shared/types';
 
 export type Unsubscribe = () => void;
 export type NewEvent = Omit<LogEvent, 'at' | 'uid'>;
@@ -18,6 +18,8 @@ export interface SyncBackend {
 
   createRoom(title: string, scenario: Scenario): Promise<string>;
   roomExists(code: string): Promise<boolean>;
+  /** The room's meta (host, created time), or null when there is no such room. */
+  getRoomMeta(code: string): Promise<RoomMeta | null>;
   subscribeRoom(code: string, cb: (snap: RoomSnapshot) => void): Unsubscribe;
   writeScenario(code: string, scenario: Scenario): Promise<void>;
   writeConversion(code: string, conversion: Conversion): Promise<void>;
@@ -35,8 +37,11 @@ export interface SyncBackend {
   clearEvents(code: string): Promise<void>;
   /** Host only: deletes the whole room. Learners' devices see it disappear and show "session ended". */
   endRoom(code: string): Promise<void>;
-  /** Learner: stop presence for a room that has ended, so nothing is written back to it. */
-  leaveRoom(code: string): void;
+  /**
+   * Learner leaves: presence stops, so nothing is written back to the room later. `stillOpen`
+   * (the learner pressed Leave) also marks them offline; for an ended room nothing is written.
+   */
+  leaveRoom(code: string, opts?: { stillOpen?: boolean }): void;
 }
 
 /** Letters only, without I and O (easily misread); 24^4 ≈ 330,000 codes. */

@@ -86,6 +86,10 @@ export class LocalBackend implements SyncBackend {
     return code;
   }
 
+  async getRoomMeta(code: string): Promise<RoomMeta | null> {
+    return this.read(code)?.meta ?? null;
+  }
+
   async roomExists(code: string): Promise<boolean> {
     return !!this.read(code);
   }
@@ -155,8 +159,16 @@ export class LocalBackend implements SyncBackend {
     this.listeners.forEach((l) => l(code));
   }
 
-  leaveRoom(): void {
-    /* the pagehide handler already ignores rooms that are gone */
+  leaveRoom(code: string, opts: { stillOpen?: boolean } = {}): void {
+    if (!opts.stillOpen) return; // the pagehide handler already ignores rooms that are gone
+    try {
+      this.write(code, (r) => {
+        const m = r.members[this.uid];
+        if (m) r.members[this.uid] = { ...m, online: false, lastSeen: Date.now() };
+      });
+    } catch {
+      /* room gone */
+    }
   }
 
   async clearEvents(code: string): Promise<void> {

@@ -245,7 +245,8 @@ html.no-scroll body {
   font-size: 13px;
 }
 .lb-room {
-  flex: 1;
+  /* the room code and learner name never get squeezed out (phone portrait) */
+  flex: 1 0 auto;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -295,8 +296,8 @@ html.no-scroll body {
   padding: 4px 0;
 }
 .learner.dock-top .learner-bar {
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 .learner.dock-top .learner-bar button {
   flex: none;
