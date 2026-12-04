@@ -75,7 +75,7 @@ tabs of the same browser only. That is handy for trying it out and for developme
    X-series-style case, **ON** on the LP15-style case). After a short self-test the screen comes on.
    While it is off, every other key does nothing.
 4. Pick a preset (e.g. *Status asthmaticus* or *Major bleed - Decompensated shock*) or set the rhythm and vitals by hand. Presets don't change *Procedures completed*, so learners still attach each sensor.
-5. Under **Procedures completed**, tick each step as the student does it: Defib pads applied,
+5. Under **Procedures completed** (just below Vitals), tick each step as the student does it: Defib pads applied,
    3-lead ECG attached, SpO2 probe on, BP cuff on, EtCO2 line connected, Temp probe on. Each one reveals everything
    that sensor gives (e.g. SpO2 probe → SpO2, pleth wave and pulse rate). Until then those
    readings show dashes or "LEADS OFF", like a monitor with nothing connected.
@@ -84,11 +84,15 @@ tabs of the same browser only. That is handy for trying it out and for developme
 6. **Defib pads applied** is yours to judge, not the learner's. Until you tick it, the device shows
    CHECK PADS / CONNECT ELECTRODES and refuses Analyze, Charge and Shock. With pads on, the ECG
    shows through the pads even if 3-lead is off. Unticking it during a charge disarms the device.
-   The device powers up in **AED mode** and runs the real rescue cycle on its own:
-   pads on → *Analyzing, stand clear* → shock advised → auto-charge → *Push shock* → shock →
-   *Begin CPR* with a 2:00 countdown → re-analyze → … A no-shock result also goes straight to
-   CPR with a fresh 2:00. Learners can still press Analyze during CPR, or switch to Manual mode.
-7. Restart the **Scenario clock** when the case begins. Time to first shock is measured from it.
+   The device powers up in **AED mode** and runs the real rescue cycle, but never analyzes
+   on its own: pads on → *Press analyze* (the Analyze key flashes) → learner presses Analyze →
+   *Analyzing, stand clear* → shock advised → auto-charge → *Push shock* → shock →
+   *Begin CPR* with a 2:00 countdown → *Stop CPR, press analyze* → learner presses Analyze → …
+   A no-shock result also goes straight to CPR with a fresh 2:00. An unanswered prompt is
+   repeated every 15 s. Learners can still press Analyze during CPR, or switch to Manual mode.
+7. The **Scenario clock** sits at 00:00 until you press **Start timer**. **Pause timer** holds it,
+   Start carries on from there, and **Restart** sets it back to 00:00. Time to first shock is
+   measured from when it started.
 8. **Export CSV** at the end for debriefing.
 
 Learners who lose connection can reload the page. They rejoin the same room automatically and

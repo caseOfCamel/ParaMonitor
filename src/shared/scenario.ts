@@ -38,7 +38,10 @@ export function defaultScenario(now: number): Scenario {
       rr: { low: 8, high: 30 },
       etco2: { low: 30, high: 50 },
     },
+    // the clock sits at 00:00 until the instructor presses Start
     startedAt: now,
+    clockRunning: false,
+    pausedAt: now,
   };
 }
 
@@ -52,6 +55,9 @@ export function normalizeScenario(raw: Partial<Scenario> | null | undefined, now
     ...d,
     ...rest,
     capnoShape: rest.capnoShape === 'bronchospasm' ? 'bronchospasm' : 'normal',
+    // rooms from before the Start/Pause clock had a clock that was always running
+    clockRunning: rest.clockRunning ?? (rest.startedAt != null && rest.pausedAt == null),
+    pausedAt: rest.pausedAt ?? rest.startedAt ?? d.pausedAt,
     shockDecision: rest.shockDecision === 'shock' || rest.shockDecision === 'noShock' ? rest.shockDecision : 'random',
     vitals: { ...d.vitals, ...raw.vitals },
     vitalsFrom: { ...d.vitalsFrom, ...(raw.vitalsFrom ?? raw.vitals) },
@@ -59,6 +65,11 @@ export function normalizeScenario(raw: Partial<Scenario> | null | undefined, now
     shockPlan: { ...d.shockPlan, ...raw.shockPlan },
     alarmLimits: { ...d.alarmLimits, ...raw.alarmLimits },
   };
+}
+
+/** Milliseconds on the scenario clock at server time `now`. */
+export function clockElapsed(s: Pick<Scenario, 'startedAt' | 'clockRunning' | 'pausedAt'>, now: number): number {
+  return Math.max(0, (s.clockRunning ? now : s.pausedAt) - s.startedAt);
 }
 
 const lerp = (a: number, b: number, f: number) => a + (b - a) * f;
@@ -84,6 +95,8 @@ export interface EffectiveState {
   vitals: Vitals;
   hasPulse: boolean;
   converted: boolean;
+  /** The instructor applied vitals after choosing the rhythm (or preset), so their numbers win. */
+  instructorVitals: boolean;
 }
 
 /** What the patient is "actually" doing right now, combining Host scenario, trend and shock conversion. */
@@ -97,7 +110,11 @@ export function effectiveState(s: Scenario, c: Conversion | null, now: number): 
     if (c.at > s.trendStartAt) vitals.hr = c.hr;
   }
   const info = rhythmInfo(rhythm);
-  return { rhythm, vitals, hasPulse: info.hasPulse, converted };
+  // A pulseless rhythm (e.g. the VSA preset) hides HR, SpO2 and BP. Once the instructor applies
+  // vitals on top of it, their numbers win: a heart rate above 0 gives the patient a pulse.
+  const instructorVitals = s.trendStartAt > s.rhythmSetAt;
+  const hasPulse = info.hasPulse || (instructorVitals && vitals.hr >= 1);
+  return { rhythm, vitals, hasPulse, converted, instructorVitals };
 }
 
 export type AlarmState = Partial<Record<AlarmKey, 'low' | 'high'>>;

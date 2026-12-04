@@ -1,5 +1,7 @@
 import type { DeviceView } from '../device/useDevice';
 import { WaveformStrip } from '../waveform/WaveformStrip';
+import { analyzePrompted } from '../engine/deviceMachine';
+import { clockElapsed } from '../shared/scenario';
 import { BootScreen, Key, Toast, alarmText, clock, dash, elapsed } from './common';
 import { CprOverlay, phaseLabel } from './XSeriesSkin';
 
@@ -57,7 +59,7 @@ export function LP15Skin({ view }: { view: DeviceView }) {
           <>
             <div className="lp-topbar">
               <span className="lp-hr-label" style={{ color: C.hr }}>{d.hrFromSpo2 ? 'PR' : 'HR'}</span>
-              <span className="lp-clock">{elapsed(view.now, s.startedAt)}</span>
+              <span className="lp-clock">{elapsed(clockElapsed(s, view.now), 0)}</span>
               <span className="lp-time">{clock(view.now)}</span>
               <span className="lp-battbox">
                 <b>1</b>
@@ -207,7 +209,7 @@ export function LP15Skin({ view }: { view: DeviceView }) {
         <i className="lp-led" /> CPR
       </Key>
       <Key view={view} label="Analyze" onPress={view.actions.analyze} className="lp-pill lp-analyze" title="Analyze">
-        <i className={`lp-led ${device.phase === 'analyzing' ? 'lit' : ''}`} /> ANALYZE
+        <i className={`lp-led ${device.phase === 'analyzing' ? 'lit' : analyzePrompted(device) ? 'lit blink' : ''}`} /> ANALYZE
       </Key>
       <Key view={view} label="Lead" onPress={view.actions.cycleLead} className="lp-pill lp-half lp-lead">LEAD</Key>
       <Key view={view} label="Size" functional={false} className="lp-pill lp-half lp-size">SIZE</Key>

@@ -540,6 +540,13 @@
 }
 .key.zx-analyze { left: 408px; }
 .key.zx-charge { left: 646px; }
+.key.zx-analyze.prompt {
+  animation: zxanalyze 0.7s ease-in-out infinite alternate;
+}
+@keyframes zxanalyze {
+  from { box-shadow: 0 3px 4px rgba(0, 0, 0, 0.35), 0 0 0 0 rgba(255, 214, 120, 0.9); filter: brightness(1); }
+  to { box-shadow: 0 3px 4px rgba(0, 0, 0, 0.35), 0 0 22px 9px rgba(255, 214, 120, 0.9); filter: brightness(1.12); }
+}
 .key.zx-charge.busy {
   animation: blink 0.5s steps(2, start) infinite;
 }

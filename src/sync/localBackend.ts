@@ -149,6 +149,16 @@ export class LocalBackend implements SyncBackend {
     return this.watch(code, () => cb([...(this.read(code)?.events ?? [])]));
   }
 
+  async endRoom(code: string): Promise<void> {
+    localStorage.removeItem(key(code));
+    this.channel.postMessage({ code });
+    this.listeners.forEach((l) => l(code));
+  }
+
+  leaveRoom(): void {
+    /* the pagehide handler already ignores rooms that are gone */
+  }
+
   async clearEvents(code: string): Promise<void> {
     this.write(code, (r) => {
       r.events = [];

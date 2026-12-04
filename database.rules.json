@@ -5,6 +5,7 @@
     "rooms": {
       "$code": {
         ".read": "auth != null",
+        ".write": "auth != null && !newData.exists() && data.child('meta/hostUid').val() === auth.uid",
         "meta": {
           ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid)",
           ".validate": "newData.hasChildren(['hostUid', 'createdAt']) && newData.child('hostUid').val() === auth.uid"

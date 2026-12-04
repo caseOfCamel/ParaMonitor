@@ -345,6 +345,33 @@ html.no-scroll body {
   font-size: 20px;
   font-variant-numeric: tabular-nums;
 }
+.host-clock b.paused {
+  color: var(--muted);
+}
+.host-end {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.host-end span {
+  color: var(--muted);
+  font-size: 13px;
+}
+button.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+  font-weight: 600;
+}
+button.danger-outline {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.host-clock button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .host-grid {
   display: grid;
   /* minmax(0, …) lets columns shrink with the window instead of pushing past the edge */

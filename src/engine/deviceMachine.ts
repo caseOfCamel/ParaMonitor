@@ -7,8 +7,9 @@ import type { EventType } from '../shared/types';
  *   idle → analyzing → shockAdvised → charging → charged → shocked / disarmed → idle
  *
  * AED mode follows the real rescue cycle:
- *   pads on → analyzing → (shock advised → auto-charge → push shock) or (no shock advised)
- *           → cpr (2-minute countdown) → analyzing again → …
+ *   pads on → "press Analyze" → analyzing → (shock advised → auto-charge → push shock) or (no shock advised)
+ *           → cpr (2-minute countdown) → "stop CPR, press Analyze" → analyzing again → …
+ * The device never analyzes on its own: the learner presses Analyze each time.
  *
  * Pure: `reduce(state, event, ctx)` returns the next state plus a list of side effects
  * (speech, tones, log entries, timers, shock delivery) that the `useDevice` hook performs.
@@ -32,14 +33,17 @@ export interface DeviceState {
   lastResult: AnalysisResult | null;
   /** Server time the current 2-minute CPR period ends (phase 'cpr'). */
   cprUntil: number | null;
+  /** The device is prompting the learner to press Analyze (pads just applied, or CPR period over). */
+  awaitingAnalyze: boolean;
 }
 
 export type DeviceEvent =
   | { type: 'PADS'; attached: boolean }
   | { type: 'SET_MODE'; mode: DeviceMode }
   | { type: 'SET_ENERGY'; joules: number }
-  /** `auto` marks an analysis the device started itself (pads just applied, or CPR period over). */
-  | { type: 'ANALYZE'; auto?: 'pads' | 'cpr' }
+  | { type: 'ANALYZE' }
+  /** Ask the learner to press Analyze (pads applied in AED mode); `repeat` re-voices a standing prompt. */
+  | { type: 'PROMPT_ANALYZE'; repeat?: boolean }
   | { type: 'CPR_DONE' }
   | { type: 'ANALYSIS_ELAPSED' }
   | { type: 'CHARGE' }
@@ -76,6 +80,8 @@ export const DISARMED_HOLD_MS = 2000;
 export const NO_SHOCK_HOLD_MS = 6000;
 /** CPR period between analyses, as on real AEDs. */
 export const CPR_MS = 120_000;
+/** How often an unanswered "press Analyze" prompt is spoken again. */
+export const ANALYZE_REPROMPT_MS = 15_000;
 
 export function initialDeviceState(now: number, energy = 200, mode: DeviceMode = 'manual'): DeviceState {
   return {
@@ -89,13 +95,17 @@ export function initialDeviceState(now: number, energy = 200, mode: DeviceMode =
     message: '',
     lastResult: null,
     cprUntil: null,
+    awaitingAnalyze: false,
   };
 }
 
 const clampEnergy = (j: number) => Math.round(Math.min(MAX_ENERGY, Math.max(MIN_ENERGY, j)));
 
 function to(state: DeviceState, phase: Phase, now: number, patch: Partial<DeviceState> = {}): DeviceState {
-  return { ...state, ...patch, phase, phaseSince: phase === state.phase ? state.phaseSince : now };
+  const moved = phase !== state.phase;
+  // a standing "press Analyze" prompt ends when the device moves on
+  const awaitingAnalyze = moved ? false : state.awaitingAnalyze;
+  return { ...state, awaitingAnalyze, ...patch, phase, phaseSince: moved ? now : state.phaseSince };
 }
 
 function startCharging(state: DeviceState, now: number, message: string, speak?: string): ReduceResult {
@@ -132,7 +142,19 @@ function needPads(state: DeviceState): ReduceResult {
 
 const none = (state: DeviceState): ReduceResult => ({ state, effects: [] });
 
-/** Start (or restart) the 2-minute CPR period. The device re-analyzes when it ends. */
+/** Prompt the learner to press Analyze, and keep repeating the voice prompt until they do. */
+function promptAnalyze(state: DeviceState, now: number, message: string, speak: string, extra: Effect[] = []): ReduceResult {
+  return {
+    state: to(state, 'idle', now, { message, cprUntil: null, chargedEnergy: null, awaitingAnalyze: true }),
+    effects: [
+      ...extra,
+      { kind: 'speak', text: speak },
+      { kind: 'timer', event: { type: 'PROMPT_ANALYZE', repeat: true }, ms: ANALYZE_REPROMPT_MS },
+    ],
+  };
+}
+
+/** Start (or restart) the 2-minute CPR period. When it ends the device prompts for Analyze. */
 function startCpr(state: DeviceState, now: number, message: string, speak: string, extra: Effect[] = []): ReduceResult {
   return {
     state: to(state, 'cpr', now, { message, cprUntil: now + CPR_MS, chargedEnergy: null }),
@@ -153,7 +175,7 @@ export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContex
     case 'PADS': {
       if (event.attached === state.padsAttached) return none(state);
       // Pads are set by the instructor (Procedures completed), who logs the change.
-      const next = { ...state, padsAttached: event.attached, message: event.attached ? '' : 'CONNECT ELECTRODES' };
+      const next = { ...state, padsAttached: event.attached, message: event.attached ? '' : 'CONNECT ELECTRODES', awaitingAnalyze: false };
       if (!event.attached && (p === 'charging' || p === 'charged')) return disarm(next, now, 'Pads removed - disarmed');
       if (!event.attached && p === 'analyzing') {
         return { state: to(next, 'idle', now), effects: [{ kind: 'speak', text: 'Connect electrodes.' }] };
@@ -170,6 +192,7 @@ export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContex
         return { state: r.state, effects: [logged, ...r.effects] };
       }
       if (p === 'analyzing' || p === 'cpr') return { state: to(next, 'idle', now, { message: '', cprUntil: null }), effects: [logged] };
+      if (state.awaitingAnalyze && event.mode === 'manual') return { state: { ...next, message: '', awaitingAnalyze: false }, effects: [logged] };
       return { state: next, effects: [logged] };
     }
 
@@ -195,11 +218,9 @@ export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContex
       const effects: Effect[] = [];
       if (state.mode !== 'aed') effects.push({ kind: 'log', type: 'mode', detail: 'Mode: AED' });
       if (p === 'charged') effects.push({ kind: 'tone', tone: 'stop' }, { kind: 'log', type: 'disarm', detail: 'Disarmed for analysis' });
-      const detail =
-        event.auto === 'pads' ? 'Auto-analysis (pads applied)' : event.auto === 'cpr' ? 'Auto-analysis (2 min CPR complete)' : 'Analyze pressed';
       effects.push(
-        { kind: 'speak', text: event.auto === 'cpr' ? 'Stop C P R. Analyzing now. Stand clear.' : 'Analyzing now. Stand clear.' },
-        { kind: 'log', type: 'analyze', detail },
+        { kind: 'speak', text: 'Analyzing now. Stand clear.' },
+        { kind: 'log', type: 'analyze', detail: 'Analyze pressed' },
         { kind: 'timer', event: { type: 'ANALYSIS_ELAPSED' }, ms: ANALYSIS_MS },
       );
       return {
@@ -301,10 +322,23 @@ export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContex
       return disarm(state, now, event.reason === 'timeout' ? 'Auto-disarmed after 60 s' : 'Disarmed by user');
     }
 
+    case 'PROMPT_ANALYZE': {
+      if (!state.padsAttached || state.mode !== 'aed') return none(state);
+      if (event.repeat) {
+        // re-voice only while the prompt is still standing
+        if (!state.awaitingAnalyze || p !== 'idle') return none(state);
+        return promptAnalyze(state, now, state.message, state.message.startsWith('STOP CPR') ? 'Stop C P R. Press analyze.' : 'Press analyze.');
+      }
+      if (p !== 'idle') return none(state);
+      return promptAnalyze(state, now, 'PRESS ANALYZE', 'Press analyze.');
+    }
+
     case 'CPR_DONE': {
       if (p !== 'cpr') return none(state);
       if (!state.padsAttached) return { ...needPads(to(state, 'idle', now, { cprUntil: null })) };
-      return reduce(state, { type: 'ANALYZE', auto: 'cpr' }, ctx);
+      return promptAnalyze(state, now, 'STOP CPR - PRESS ANALYZE', 'Stop C P R. Press analyze.', [
+        { kind: 'log', type: 'cpr', detail: '2:00 CPR complete - Analyze prompted' },
+      ]);
     }
 
     case 'RESET': {
@@ -318,3 +352,5 @@ export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContex
 
 /** True when the Shock button should flash / be enabled. */
 export const shockReady = (s: DeviceState) => s.phase === 'charged';
+/** True when the Analyze button should flash: the device is waiting for the learner to press it. */
+export const analyzePrompted = (s: DeviceState) => s.phase === 'idle' && s.awaitingAnalyze;

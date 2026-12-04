@@ -16,6 +16,8 @@ export interface SynthParams {
   etco2: number;
   spo2: number;
   capnoShape?: CapnoShape;
+  /** Whether there is a pulse to draw on the pleth; defaults to the rhythm's own. */
+  pulse?: boolean;
 }
 
 export interface Sample {
@@ -101,6 +103,7 @@ export class PatientSynth {
   private lastT = 0;
   private breathPhase = 0;
   private cprPhase = 0;
+  private pulsePhase = 0;
   private motionSeed = Math.random() * 1000;
   private shockAt = -Infinity;
 
@@ -175,11 +178,18 @@ export class PatientSynth {
 
     const p = this.params;
     const info = rhythmInfo(p.rhythm);
+    const pulse = p.pulse ?? info.hasPulse;
     let ecg = 0;
     let pleth = 0;
     for (const b of this.beats) {
       ecg += complexAt(b.kind, t - b.t, b.rr);
-      if (info.hasPulse) pleth += plethAt(t - b.t - 0.2, b.rr);
+      if (pulse) pleth += plethAt(t - b.t - 0.2, b.rr);
+    }
+    // a pulse the instructor set on a rhythm with no QRS complexes to time it from (e.g. VF)
+    if (pulse && !beatKind(p.rhythm) && p.hr >= 1) {
+      const rr = 60 / p.hr;
+      this.pulsePhase = (this.pulsePhase + dtStep) % rr;
+      pleth += plethAt(this.pulsePhase, rr);
     }
     ecg += this.baseline(t);
     ecg *= p.amplitude;

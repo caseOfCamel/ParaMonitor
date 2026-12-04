@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RHYTHM_LIST, rhythmInfo } from '../shared/rhythms';
-import { ALL_VISIBLE, NONE_VISIBLE, effectiveState } from '../shared/scenario';
+import { ALL_VISIBLE, NONE_VISIBLE, clockElapsed, effectiveState } from '../shared/scenario';
 import type { AlarmKey, Conversion, LogEvent, Member, RhythmId, Scenario, ShockDecision, VitalKey, Vitals } from '../shared/types';
 import type { NewEvent, SyncBackend } from '../sync/backend';
 import { downloadText, eventsToCsv, fmtElapsed, timeToFirstShock } from '../log/csv';
 import { JoinQr } from './JoinQr';
 import { Collapsible } from './Collapsible';
+import { navigate } from '../nav';
 import { PROCEDURES, doneProcedures, visibilityFor, type Procedure } from '../shared/procedures';
 import { BUILT_IN_PRESETS, loadUserPresets, presetFromScenario, saveUserPresets, type Preset } from './presets';
 
@@ -48,6 +49,7 @@ export function HostPanel({ backend, code }: Props) {
   const [keepHr, setKeepHr] = useState(false);
   const [userPresets, setUserPresets] = useState<Preset[]>(loadUserPresets);
   const [copied, setCopied] = useState(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
   const scenarioRef = useRef<Scenario | null>(null);
   scenarioRef.current = scenario;
 
@@ -174,9 +176,30 @@ export function HostPanel({ backend, code }: Props) {
     saveUserPresets(next);
   };
 
+  const startClock = () => {
+    if (scenario.clockRunning) return;
+    const t = backend.serverNow();
+    // carry on from where it was paused
+    write({ startedAt: t - (scenario.pausedAt - scenario.startedAt), clockRunning: true });
+    hostLog({ type: 'scenario', detail: scenario.pausedAt > scenario.startedAt ? 'Scenario clock resumed' : 'Scenario clock started' });
+  };
+  const pauseClock = () => {
+    if (!scenario.clockRunning) return;
+    write({ pausedAt: backend.serverNow(), clockRunning: false });
+    hostLog({ type: 'scenario', detail: 'Scenario clock paused' });
+  };
+  const endSession = async () => {
+    hostLog({ type: 'scenario', detail: 'Session ended by instructor' });
+    // leave first, so this page doesn't flash "room does not exist" while the room is deleted
+    navigate('/');
+    await backend.endRoom(code).catch(() => undefined);
+  };
+
   const restartClock = () => {
-    write({ startedAt: backend.serverNow() });
-    hostLog({ type: 'scenario', detail: 'Scenario clock started' });
+    const t = backend.serverNow();
+    // back to 00:00; a running clock keeps running, a paused one stays paused
+    write(scenario.clockRunning ? { startedAt: t } : { startedAt: t, pausedAt: t });
+    hostLog({ type: 'scenario', detail: 'Scenario clock restarted' });
   };
 
   const joinUrl = `${location.origin}${location.pathname}#/join/${code}`;
@@ -213,13 +236,34 @@ export function HostPanel({ backend, code }: Props) {
         </div>
         <div className="host-clock">
           <span>Scenario clock</span>
-          <b>{fmtElapsed(now - scenario.startedAt)}</b>
+          <b className={scenario.clockRunning ? '' : 'paused'}>{fmtElapsed(clockElapsed(scenario, now))}</b>
+          <button className="primary" onClick={startClock} disabled={scenario.clockRunning}>
+            Start timer
+          </button>
+          <button onClick={pauseClock} disabled={!scenario.clockRunning}>
+            Pause timer
+          </button>
           <button onClick={restartClock}>Restart</button>
+        </div>
+        <div className="host-end">
+          {confirmEnd ? (
+            <>
+              <span>End for all learners?{events.length > 0 ? ' Export the CSV first if you need it.' : ''}</span>
+              <button className="danger" onClick={() => void endSession()}>
+                End session
+              </button>
+              <button onClick={() => setConfirmEnd(false)}>Cancel</button>
+            </>
+          ) : (
+            <button className="danger-outline" onClick={() => setConfirmEnd(true)} title="End this session and go back to the main menu">
+              Main menu
+            </button>
+          )}
         </div>
       </header>
 
       <div className="host-grid">
-        {/* ------------- column 1: vitals + rhythm ------------- */}
+        {/* ------------- column 1: vitals, procedures, presets, rhythm ------------- */}
         <div className="host-col">
           <section className="card primary-card">
             <h2>Vitals</h2>
@@ -261,6 +305,27 @@ export function HostPanel({ backend, code }: Props) {
               <button className="ghost" onClick={() => setStaged(roundVitals(eff.vitals))} title="Reset the sliders to the live values">
                 Reset
               </button>
+            </div>
+          </section>
+
+          <section className="card primary-card">
+            <h2>
+              Procedures completed
+              <span className="mini">
+                <button onClick={() => setAllProcedures(true)}>All</button>
+                <button onClick={() => setAllProcedures(false)}>None</button>
+              </span>
+            </h2>
+            <div className="vis-grid">
+              {PROCEDURES.map((p) => {
+                const isOn = done.includes(p.id);
+                return (
+                  <label key={p.id} className={`toggle ${isOn ? 'on' : ''}`} title={`Shows: ${p.hint}`}>
+                    <input type="checkbox" checked={isOn} onChange={(e) => setProcedure(p, e.target.checked)} />
+                    <span className="tg-label">{p.label}</span>
+                  </label>
+                );
+              })}
             </div>
           </section>
 
@@ -341,7 +406,7 @@ export function HostPanel({ backend, code }: Props) {
           </Collapsible>
         </div>
 
-        {/* ------------- column 2: skin, procedures, shock ------------- */}
+        {/* ------------- column 2: skin, shock ------------- */}
         <div className="host-col">
           <section className="card primary-card">
             <h2>Learner device skin</h2>
@@ -352,27 +417,6 @@ export function HostPanel({ backend, code }: Props) {
               <button className={scenario.skin === 'lp15' ? 'on' : ''} onClick={() => write({ skin: 'lp15' })}>
                 LP15 style
               </button>
-            </div>
-          </section>
-
-          <section className="card primary-card">
-            <h2>
-              Procedures completed
-              <span className="mini">
-                <button onClick={() => setAllProcedures(true)}>All</button>
-                <button onClick={() => setAllProcedures(false)}>None</button>
-              </span>
-            </h2>
-            <div className="vis-grid">
-              {PROCEDURES.map((p) => {
-                const isOn = done.includes(p.id);
-                return (
-                  <label key={p.id} className={`toggle ${isOn ? 'on' : ''}`} title={`Shows: ${p.hint}`}>
-                    <input type="checkbox" checked={isOn} onChange={(e) => setProcedure(p, e.target.checked)} />
-                    <span className="tg-label">{p.label}</span>
-                  </label>
-                );
-              })}
             </div>
           </section>
 

@@ -33,6 +33,10 @@ export interface SyncBackend {
   subscribeEvents(code: string, cb: (events: LogEvent[]) => void): Unsubscribe;
   /** Host only: clears the log for a fresh run. */
   clearEvents(code: string): Promise<void>;
+  /** Host only: deletes the whole room. Learners' devices see it disappear and show "session ended". */
+  endRoom(code: string): Promise<void>;
+  /** Learner: stop presence for a room that has ended, so nothing is written back to it. */
+  leaveRoom(code: string): void;
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
