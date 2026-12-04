@@ -8,7 +8,7 @@ import type { NewEvent, SyncBackend } from '../sync/backend';
 import { downloadText, eventsToCsv, fmtElapsed, timeToFirstShock } from '../log/csv';
 import { JoinQr } from './JoinQr';
 import { Collapsible } from './Collapsible';
-import { navigate } from '../nav';
+import { joinLink, navigate } from '../nav';
 import { LogoMark } from '../components/Logo';
 import { VersionTag } from '../components/VersionTag';
 import { PROCEDURES, doneProcedures, visibilityFor, type Procedure } from '../shared/procedures';
@@ -229,7 +229,7 @@ export function HostPanel({ backend, code }: Props) {
   // the sliders differ from what the monitor is heading to: remind the instructor to apply
   const vitalsPending = VITAL_FIELDS.some((f) => Math.abs(staged[f.key] - scenario.vitals[f.key]) > 0.01);
 
-  const joinUrl = `${location.origin}${location.pathname}#/join/${code}`;
+  const joinUrl = joinLink(code);
   const ttfs = timeToFirstShock(events, scenario.startedAt);
   const memberList = Object.entries(members).sort((a, b) => a[1].joinedAt - b[1].joinedAt);
   const shocks = events.filter((e) => e.type === 'shock').length;

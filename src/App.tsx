@@ -3,6 +3,7 @@ import { getBackend, type SyncBackend } from './sync';
 import { Landing } from './pages/Landing';
 import { HostPage } from './pages/HostPage';
 import { UserPage } from './pages/UserPage';
+import { ROUTE_CHANGE, tidyHomeUrl } from './nav';
 
 type Route = { page: 'landing' } | { page: 'host'; code: string } | { page: 'join'; code: string };
 
@@ -13,7 +14,6 @@ function parse(hash: string): Route {
   return { page: 'landing' };
 }
 
-
 export function App() {
   const [route, setRoute] = useState<Route>(() => parse(location.hash));
   const [backend, setBackend] = useState<SyncBackend | null>(null);
@@ -21,9 +21,16 @@ export function App() {
 
   useEffect(() => {
     const onHash = () => setRoute(parse(location.hash));
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    // hashchange: room links; popstate: Back/Forward to the main menu; ROUTE_CHANGE: navigate('/')
+    const events = ['hashchange', 'popstate', ROUTE_CHANGE];
+    events.forEach((e) => window.addEventListener(e, onHash));
+    return () => events.forEach((e) => window.removeEventListener(e, onHash));
   }, []);
+
+  // the main menu lives at the bare site address, with no "#"
+  useEffect(() => {
+    if (route.page === 'landing') tidyHomeUrl();
+  }, [route]);
 
   useEffect(() => {
     getBackend().then(setBackend, (e: Error) => setError(e.message));
