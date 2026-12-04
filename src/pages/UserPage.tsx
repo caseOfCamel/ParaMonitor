@@ -6,6 +6,7 @@ import { LP15Skin, LP_W, LP_H } from '../skins/LP15Skin';
 import { FitToScreen } from '../skins/FitToScreen';
 import { navigate } from '../nav';
 import { pickDock } from '../skins/dock';
+import { VersionTag } from '../components/VersionTag';
 
 /**
  * Learners don't type a name: the room numbers them in join order ("Learner 1", "Learner 2", …)
@@ -142,6 +143,7 @@ function Device({ backend, code, name, onEnded }: { backend: SyncBackend; code: 
         <span className="lb-room">
           Room <b>{code}</b> · {name}
         </span>
+        <VersionTag />
         {view.power === 'off' && <span className="lb-hint">Press {lp ? 'ON' : 'the power button'} to start the monitor</span>}
         <button onClick={view.actions.toggleMute}>{view.muted ? 'Unmute' : 'Mute'}</button>
         {fs.supported && <button onClick={fs.toggle}>{fs.active ? 'Exit full screen' : 'Full screen'}</button>}

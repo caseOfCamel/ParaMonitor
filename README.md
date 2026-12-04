@@ -64,6 +64,10 @@ tabs of the same browser only. That is handy for trying it out and for developme
 * Recommended extensions: ESLint, Prettier, Firebase Explorer (optional).
 * `npm run typecheck` runs the TypeScript compiler without building.
 
+### Version label
+
+Every screen shows a small **v1.N** label (main menu, instructor panel, learner bar, and the monitor's power-on self-test), where **N** is the number of the latest pull request merged into the code you built. The build reads it from git, so after `git pull` on main and `npm run deploy` the live site shows the newest PR number. A trailing **+** (e.g. `v1.14+`) means the build includes commits that aren't a merged PR yet.
+
 ## Using it in class
 
 1. Instructor opens the site and clicks **Host a session**. A room code and a QR code appear at

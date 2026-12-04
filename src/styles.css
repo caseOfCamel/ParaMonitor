@@ -949,3 +949,32 @@ details summary {
   flex-direction: column;
   gap: 10px;
 }
+
+/* ---------- version label (v1.<PR>) ---------- */
+.version-tag {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.host-title .version-tag {
+  margin-left: 6px;
+  position: relative;
+  top: -2px;
+}
+.landing-version {
+  margin-top: 18px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.learner-bar .version-tag {
+  flex: none;
+  align-self: center;
+}

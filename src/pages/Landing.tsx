@@ -3,6 +3,7 @@ import { defaultScenario } from '../shared/scenario';
 import { ROOM_CODE_LENGTH, normalizeCode, type SyncBackend } from '../sync';
 import { navigate } from '../nav';
 import { LogoFull } from '../components/Logo';
+import { VersionTag } from '../components/VersionTag';
 
 export function Landing({ backend }: { backend: SyncBackend }) {
   const [code, setCode] = useState('');
@@ -68,6 +69,9 @@ export function Landing({ backend }: { backend: SyncBackend }) {
             Local demo mode: no Firebase config found, so rooms only sync between tabs of this browser. See README to connect Firebase.
           </p>
         )}
+        <div className="landing-version">
+          PAR2Monitor <VersionTag />
+        </div>
       </div>
     </div>
   );
