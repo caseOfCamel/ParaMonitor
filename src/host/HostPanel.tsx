@@ -433,7 +433,7 @@ export function HostPanel({ backend, code }: Props) {
           </Collapsible>
         </div>
 
-        {/* ------------- column 2: instructor notes, monitor brand ------------- */}
+        {/* ------------- column 2: instructor notes ------------- */}
         {/* (one column on a phone: the order is set in styles.css) */}
         <div className="host-col">
           <NotesCard
@@ -447,6 +447,10 @@ export function HostPanel({ backend, code }: Props) {
             onAdd={(n) => setNotes([...notes, n])}
             onDelete={(id) => setNotes(notes.filter((n) => n.id !== id))}
           />
+        </div>
+
+        {/* ------------- column 3: monitor brand, learners, shock, rhythm, log ------------- */}
+        <div className="host-col">
           <section className="card primary-card">
             <h2>Monitor Brand</h2>
             <div className="seg big">
@@ -459,10 +463,21 @@ export function HostPanel({ backend, code }: Props) {
             </div>
           </section>
 
-        </div>
+          <section className="card">
+            <h2>
+              Learners
+              <span className="muted">{memberList.filter(([, m]) => m.online).length} online</span>
+            </h2>
+            <ul className="members">
+              {memberList.length === 0 && <li className="muted">No one has joined yet.</li>}
+              {memberList.map(([uid, m]) => (
+                <li key={uid}>
+                  <span className={`dot ${m.online ? 'on' : ''}`} /> {m.name}
+                </li>
+              ))}
+            </ul>
+          </section>
 
-        {/* ------------- column 3: shock, rhythm, learners, log ------------- */}
-        <div className="host-col">
           <section className="card primary-card">
             <h2>Shock settings</h2>
             <div className="field">
@@ -545,21 +560,6 @@ export function HostPanel({ backend, code }: Props) {
               </label>
             </div>
           </Collapsible>
-          <section className="card">
-            <h2>
-              Learners
-              <span className="muted">{memberList.filter(([, m]) => m.online).length} online</span>
-            </h2>
-            <ul className="members">
-              {memberList.length === 0 && <li className="muted">No one has joined yet.</li>}
-              {memberList.map(([uid, m]) => (
-                <li key={uid}>
-                  <span className={`dot ${m.online ? 'on' : ''}`} /> {m.name}
-                </li>
-              ))}
-            </ul>
-          </section>
-
           <Collapsible
             title="Event log"
             defaultOpen
