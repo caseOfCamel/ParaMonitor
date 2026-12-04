@@ -41,6 +41,7 @@ export function defaultScenario(now: number): Scenario {
     startedAt: now,
     clockRunning: false,
     pausedAt: now,
+    resetAt: 0,
   };
 }
 
@@ -57,6 +58,7 @@ export function normalizeScenario(raw: Partial<Scenario> | null | undefined, now
     // rooms from before the Start/Pause clock had a clock that was always running
     clockRunning: rest.clockRunning ?? (rest.startedAt != null && rest.pausedAt == null),
     pausedAt: rest.pausedAt ?? rest.startedAt ?? d.pausedAt,
+    resetAt: rest.resetAt ?? 0,
     shockDecision: rest.shockDecision === 'shock' || rest.shockDecision === 'noShock' ? rest.shockDecision : 'random',
     vitals: { ...d.vitals, ...raw.vitals },
     vitalsFrom: { ...d.vitalsFrom, ...(raw.vitalsFrom ?? raw.vitals) },

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RHYTHM_LIST, rhythmInfo } from '../shared/rhythms';
-import { ALL_VISIBLE, NONE_VISIBLE, clockElapsed, effectiveState } from '../shared/scenario';
+import { ALL_VISIBLE, NONE_VISIBLE, clockElapsed, defaultScenario, effectiveState } from '../shared/scenario';
 import type { AlarmKey, Conversion, LogEvent, Member, RhythmId, Scenario, ShockDecision, VitalKey, Vitals } from '../shared/types';
 import type { NewEvent, SyncBackend } from '../sync/backend';
 import { downloadText, eventsToCsv, fmtElapsed, timeToFirstShock } from '../log/csv';
@@ -146,12 +146,14 @@ export function HostPanel({ backend, code }: Props) {
 
   const loadPreset = (p: Preset) => {
     const t = backend.serverNow();
-    const { visibility, ...body } = p.body;
+    const { visibility: _ignored, ...body } = p.body;
+    void _ignored;
     write({
       ...body,
       vitals: { ...body.vitals },
       vitalsFrom: { ...body.vitals },
-      ...(visibility ? { visibility: { ...visibility } } : {}),
+      // a preset starts the patient fresh: no procedures done yet
+      visibility: { ...NONE_VISIBLE },
       shockPlan: { ...body.shockPlan },
       shockDecisionSetAt: t,
       rhythmSetAt: t,
@@ -195,11 +197,14 @@ export function HostPanel({ backend, code }: Props) {
     await backend.endRoom(code).catch(() => undefined);
   };
 
-  const restartClock = () => {
+  /** Back to how a new room starts: clock stopped at 00:00, default vitals and rhythm, no procedures. */
+  const restartScenario = () => {
     const t = backend.serverNow();
-    // back to 00:00; a running clock keeps running, a paused one stays paused
-    write(scenario.clockRunning ? { startedAt: t } : { startedAt: t, pausedAt: t });
-    hostLog({ type: 'scenario', detail: 'Scenario clock restarted' });
+    const fresh = defaultScenario(t);
+    // the device skin is the instructor's choice of monitor, not part of the patient
+    write({ ...fresh, skin: scenario.skin, resetAt: t });
+    setStaged(roundVitals(fresh.vitals));
+    hostLog({ type: 'scenario', detail: 'Scenario restarted: clock 00:00, vitals, rhythm, procedures and settings reset' });
   };
 
   const joinUrl = `${location.origin}${location.pathname}#/join/${code}`;
@@ -243,7 +248,9 @@ export function HostPanel({ backend, code }: Props) {
           <button onClick={pauseClock} disabled={!scenario.clockRunning}>
             Pause timer
           </button>
-          <button onClick={restartClock}>Restart</button>
+          <button onClick={restartScenario} title="Reset the clock, vitals, rhythm, procedures and settings, and turn learner monitors off">
+            Restart
+          </button>
         </div>
         <div className="host-end">
           {confirmEnd ? (

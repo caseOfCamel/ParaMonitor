@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rhythmInfo } from '../shared/rhythms';
-import { BUILT_IN_PRESETS } from './presets';
+import { BUILT_IN_PRESETS, presetFromScenario } from './presets';
+import { ALL_VISIBLE, defaultScenario } from '../shared/scenario';
 
 describe('built-in presets', () => {
   it('are the nine requested scenarios, in order', () => {
@@ -43,7 +44,9 @@ describe('built-in presets', () => {
     expect(fin).toEqual(['asthma-moderate', 'asthma-status', 'copd-cpap']);
   });
 
-  it('leave procedures alone when loaded', () => {
+  it('never store procedures, built-in or saved', () => {
     for (const p of BUILT_IN_PRESETS) expect(p.body.visibility, p.name).toBeUndefined();
+    const saved = presetFromScenario('mine', { ...defaultScenario(0), visibility: { ...ALL_VISIBLE } });
+    expect(saved.body.visibility).toBeUndefined();
   });
 });

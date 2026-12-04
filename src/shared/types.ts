@@ -77,6 +77,8 @@ export interface Scenario {
   clockRunning: boolean;
   /** When the clock was paused (meaningful while it is not running). */
   pausedAt: number;
+  /** When the instructor last pressed Restart; learner monitors turn off when it changes. */
+  resetAt: number;
 }
 
 /** Written by a learner device when a shock converts the rhythm. */

@@ -450,6 +450,16 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
     log({ type: 'power', detail: 'Monitor turned off' });
   }, [audio, backend, defaultEnergy, log]);
 
+  // --- instructor pressed Restart: the monitor turns off, like starting a new call --------
+  const resetAt = scenario?.resetAt;
+  const lastReset = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (resetAt == null) return;
+    const prev = lastReset.current;
+    lastReset.current = resetAt;
+    if (prev !== undefined && resetAt !== prev && powerRef.current !== 'off') powerToggle();
+  }, [resetAt, powerToggle]);
+
   const actions: DeviceActions = useMemo(() => {
     /** Every key except ON does nothing while the monitor is off. */
     const on =
