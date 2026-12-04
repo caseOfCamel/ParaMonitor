@@ -41,10 +41,14 @@ describe('scenario helpers', () => {
   });
 
   it('normalises partial snapshots', () => {
-    const s = normalizeScenario({ rhythm: 'afib', visibility: { spo2: false } as never }, 0);
+    const s = normalizeScenario({ rhythm: 'afib', visibility: { spo2: true } as never }, 0);
     expect(s.rhythm).toBe('afib');
-    expect(s.visibility.spo2).toBe(false);
-    expect(s.visibility.ecg).toBe(true);
+    expect(s.visibility.spo2).toBe(true);
+    expect(s.visibility.ecg).toBe(false); // missing keys fall back to the default: not attached
+  });
+
+  it('a new room starts with no procedures completed, pads included', () => {
+    expect(Object.values(defaultScenario(0).visibility).every((v) => v === false)).toBe(true);
   });
 });
 

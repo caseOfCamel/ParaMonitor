@@ -7,7 +7,6 @@ export const ALL_VISIBLE: Visibility = {
   ecg: true, hr: true, spo2: true, pleth: true, nibp: true, rr: true, etco2: true, capno: true, temp: true, pads: true,
 };
 
-/** A fresh scenario: monitor on, but no sensors "attached" yet. */
 export const NONE_VISIBLE: Visibility = {
   ecg: false, hr: false, spo2: false, pleth: false, nibp: false, rr: false, etco2: false, capno: false, temp: false, pads: false,
 };
@@ -24,8 +23,8 @@ export function defaultScenario(now: number): Scenario {
     vitalsFrom: { ...DEFAULT_VITALS },
     trendStartAt: now,
     trendDurationMs: 0,
-    // monitoring sensors on, defib pads not yet applied
-    visibility: { ...ALL_VISIBLE, pads: false },
+    // a new room starts with nothing attached: the instructor ticks each procedure as it's done
+    visibility: { ...NONE_VISIBLE },
     shockPlan: { mode: 'stay', toRhythm: 'nsr', toHr: 84 },
     shockDecision: 'random',
     shockDecisionSetAt: now,
