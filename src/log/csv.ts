@@ -8,10 +8,19 @@ export function fmtElapsed(ms: number): string {
   return neg ? `-${out}` : out;
 }
 
-/** ms from scenario start to the first delivered shock, or null if none yet. */
-export function timeToFirstShock(events: LogEvent[], startedAt: number): number | null {
-  const first = events.filter((e) => e.type === 'shock' && e.at >= startedAt).sort((a, b) => a.at - b.at)[0];
-  return first ? first.at - startedAt : null;
+/**
+ * Scenario-clock time of an event. Events carry the clock they were logged at; older events
+ * without it fall back to time since `startedAt`.
+ */
+export const eventClock = (e: Pick<LogEvent, 'at' | 'clock'>, startedAt: number) => e.clock ?? e.at - startedAt;
+
+/**
+ * Scenario-clock time of the first shock of the current run (shocks at or after `since`,
+ * normally the last Reset), or null if none yet.
+ */
+export function timeToFirstShock(events: LogEvent[], startedAt: number, since = startedAt): number | null {
+  const first = events.filter((e) => e.type === 'shock' && e.at >= since).sort((a, b) => a.at - b.at)[0];
+  return first ? eventClock(first, startedAt) : null;
 }
 
 const esc = (v: unknown) => {
@@ -26,14 +35,14 @@ export interface CsvNote {
   detail: string;
 }
 
-export function eventsToCsv(events: LogEvent[], startedAt: number, notes: CsvNote[] = []): string {
+export function eventsToCsv(events: LogEvent[], startedAt: number, notes: CsvNote[] = [], since = startedAt): string {
   const header = ['timestamp_iso', 'elapsed', 'who', 'role', 'type', 'detail', 'energy_j', 'rhythm'];
   const noteRows = notes.map((n) => ({ at: n.at, row: [new Date(n.at).toISOString(), fmtElapsed(n.clockMs), 'Instructor', 'host', 'note', n.detail, '', ''] }));
   const eventRows = events.map((e) => ({
     at: e.at,
     row: [
       new Date(e.at).toISOString(),
-      fmtElapsed(e.at - startedAt),
+      fmtElapsed(eventClock(e, startedAt)),
       e.who,
       e.role,
       e.type,
@@ -43,7 +52,7 @@ export function eventsToCsv(events: LogEvent[], startedAt: number, notes: CsvNot
     ],
   }));
   const rows = [...eventRows, ...noteRows].sort((a, b) => a.at - b.at).map((r) => r.row);
-  const ttfs = timeToFirstShock(events, startedAt);
+  const ttfs = timeToFirstShock(events, startedAt, since);
   const summary = [[], ['summary', 'time_to_first_shock', ttfs == null ? 'no shock' : fmtElapsed(ttfs)], ['summary', 'total_shocks', events.filter((e) => e.type === 'shock').length]];
   return [header, ...rows, ...summary].map((r) => r.map(esc).join(',')).join('\n');
 }

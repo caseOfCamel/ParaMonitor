@@ -32,3 +32,17 @@ describe('event log', () => {
     expect(csv).toContain('summary,total_shocks,2');
   });
 });
+
+describe('event times follow the scenario clock', () => {
+  it('uses the clock stamped on each event, not time since start', () => {
+    // clock paused for a minute between these two: wall time 125 s apart, clock 65 s apart
+    const events = [ev(10_000, 'analyze', 'Analyze pressed', { clock: 5_000 }), ev(135_000, 'shock', 'Shock 1', { clock: 70_000 })];
+    expect(timeToFirstShock(events, 999_999, 0)).toBe(70_000);
+    expect(eventsToCsv(events, 999_999)).toContain('01:10,Sam,user,shock');
+    expect(eventsToCsv(events, 999_999)).toContain('00:05,Sam,user,analyze');
+  });
+  it('counts only shocks since the last Reset', () => {
+    const events = [ev(1_000, 'shock', 'old run', { clock: 30_000 }), ev(50_000, 'shock', 'new run', { clock: 20_000 })];
+    expect(timeToFirstShock(events, 0, 40_000)).toBe(20_000);
+  });
+});

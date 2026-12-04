@@ -197,6 +197,8 @@ export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContex
     }
 
     case 'SET_ENERGY': {
+      // An AED sets its own energy; only manual mode lets the user choose.
+      if (state.mode === 'aed') return none(state);
       const joules = clampEnergy(event.joules);
       if (joules === state.energy) return none(state);
       const logged: Effect = { kind: 'log', type: 'energy', detail: `Energy selected ${joules} J`, energy: joules };
@@ -270,6 +272,8 @@ export function reduce(state: DeviceState, event: DeviceEvent, ctx: ReduceContex
     }
 
     case 'CHARGE': {
+      // In AED mode the device only charges itself after a "shock advised" analysis.
+      if (state.mode === 'aed') return none(state);
       if (p === 'analyzing' || p === 'charging') return none(state);
       if (!state.padsAttached) return needPads(state);
       return startCharging(state, now, `CHARGING TO ${state.energy} J`);

@@ -133,6 +133,8 @@ export interface LogEvent {
   detail: string;
   energy?: number;
   rhythm?: RhythmId;
+  /** Scenario clock (ms) when it happened, so the log matches the clock even across pauses. */
+  clock?: number;
 }
 
 export interface RoomSnapshot {

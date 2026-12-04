@@ -217,3 +217,15 @@ describe('device state machine', () => {
     expect(reduce(idle, { type: 'ANALYSIS_ELAPSED' }, { now: 1, analyze: () => 'shock' }).state).toBe(idle);
   });
 });
+
+describe('AED mode works like a real AED', () => {
+  it('ignores Charge: only a shock-advised analysis charges', () => {
+    const r = reduce(withPads('aed'), { type: 'CHARGE' }, { now: 1, analyze: () => 'shock' });
+    expect(r.state.phase).toBe('idle');
+    expect(r.effects).toEqual([]);
+  });
+  it('ignores energy select', () => {
+    const s = withPads('aed');
+    expect(reduce(s, { type: 'SET_ENERGY', joules: 360 }, { now: 1, analyze: () => 'shock' }).state.energy).toBe(s.energy);
+  });
+});

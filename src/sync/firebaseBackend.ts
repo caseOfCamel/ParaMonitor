@@ -73,6 +73,10 @@ export class FirebaseBackend implements SyncBackend {
     throw new Error('Could not allocate a room code. Try again.');
   }
 
+  async getRoomMeta(code: string): Promise<RoomMeta | null> {
+    return ((await get(ref(this.db, `rooms/${code}/meta`))).val() as RoomMeta | null) ?? null;
+  }
+
   async roomExists(code: string): Promise<boolean> {
     return (await get(ref(this.db, `rooms/${code}/meta`))).exists();
   }
@@ -127,22 +131,28 @@ export class FirebaseBackend implements SyncBackend {
     this.presence.get(code)?.();
     const stop = onValue(ref(this.db, '.info/connected'), async (s) => {
       if (s.val() !== true) return;
-      await onDisconnect(me).update({ online: false, lastSeen: serverTimestamp() });
-      const member: Member = { name, joinedAt: this.serverNow(), online: true, lastSeen: this.serverNow() };
-      const current = await get(me);
-      if (current.exists()) await update(me, { name, online: true, lastSeen: member.lastSeen });
-      else await set(me, member);
+      try {
+        await onDisconnect(me).update({ online: false, lastSeen: serverTimestamp() });
+        const member: Member = { name, joinedAt: this.serverNow(), online: true, lastSeen: this.serverNow() };
+        const current = await get(me);
+        if (current.exists()) await update(me, { name, online: true, lastSeen: member.lastSeen });
+        else await set(me, member);
+      } catch {
+        // the room has ended meanwhile: the rules refuse writes to a room without meta
+      }
     });
     this.presence.set(code, stop);
     return name;
   }
 
-  leaveRoom(code: string): void {
+  leaveRoom(code: string, opts: { stillOpen?: boolean } = {}): void {
     this.presence.get(code)?.();
     this.presence.delete(code);
-    void onDisconnect(ref(this.db, `rooms/${code}/members/${this.uid}`))
+    const me = ref(this.db, `rooms/${code}/members/${this.uid}`);
+    void onDisconnect(me)
       .cancel()
       .catch(() => undefined);
+    if (opts.stillOpen) void update(me, { online: false, lastSeen: serverTimestamp() }).catch(() => undefined);
   }
 
   async endRoom(code: string): Promise<void> {

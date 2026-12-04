@@ -5,7 +5,7 @@ import { DeviceAudio } from '../audio/audio';
 import { useTimeUp } from '../audio/useTimeUp';
 import type { Conversion, LogEvent, Member, RhythmId, Scenario, ShockDecision, VitalKey, Vitals } from '../shared/types';
 import type { NewEvent, SyncBackend } from '../sync/backend';
-import { downloadText, eventsToCsv, fmtElapsed, timeToFirstShock } from '../log/csv';
+import { downloadText, eventClock, eventsToCsv, fmtElapsed, timeToFirstShock } from '../log/csv';
 import { JoinQr } from './JoinQr';
 import { Collapsible } from './Collapsible';
 import { navigate } from '../nav';
@@ -16,6 +16,8 @@ import { BUILT_IN_PRESETS, loadUserPresets, presetFromScenario, saveUserPresets,
 import { NotesCard } from './NotesCard';
 import { chronological, loadNotes, noteDetail, saveNotes, type Note } from './notes';
 import { useFitHeight } from './useFitHeight';
+import { forgetRoom } from './myRooms';
+import { clampToField, vitalsValid } from './vitalsInput';
 
 interface Props {
   backend: SyncBackend;
@@ -106,12 +108,17 @@ export function HostPanel({ backend, code }: Props) {
 
   if (!scenario || !eff || !staged) return <div className="host-loading">Loading room {code}…</div>;
 
-  const hostLog = (ev: Omit<NewEvent, 'who' | 'role'>) =>
-    void backend.pushEvent(code, { who: 'Instructor', role: 'host', ...ev }).catch(() => undefined);
+  const hostLog = (ev: Omit<NewEvent, 'who' | 'role'>) => {
+    const s = scenarioRef.current;
+    const clock = s ? clockElapsed(s, backend.serverNow()) : undefined;
+    void backend.pushEvent(code, { who: 'Instructor', role: 'host', clock, ...ev }).catch(() => undefined);
+  };
 
   const write = (patch: Partial<Scenario>) => {
     const cur = scenarioRef.current!;
     const next = { ...cur, ...patch };
+    // the log entry written right after this change must see the new clock
+    scenarioRef.current = next;
     setScenario(next);
     void backend.writeScenario(code, next);
   };
@@ -138,13 +145,13 @@ export function HostPanel({ backend, code }: Props) {
     hostLog({ type: 'rhythm', detail: `Rhythm set: ${info.label}`, rhythm: r });
   };
 
-  const applyVitals = (seconds: number) => {
+  const applyVitals = (seconds: number, v: Vitals = staged) => {
+    if (!vitalsValid(v)) return;
     const t = backend.serverNow();
     // Always after the last rhythm / preset change, so these vitals count as the instructor's own
     // (they then override a pulseless preset such as VSA), even if the clock offset shifted.
     const start = Math.max(t, scenario.rhythmSetAt + 1);
-    write({ vitalsFrom: currentVitals(), vitals: { ...staged }, trendStartAt: start, trendDurationMs: seconds * 1000 });
-    const v = staged;
+    write({ vitalsFrom: currentVitals(), vitals: { ...v }, trendStartAt: start, trendDurationMs: seconds * 1000 });
     hostLog({
       type: 'vitals',
       detail: `${seconds > 0 ? `Trend over ${seconds}s to` : 'Set'} HR ${v.hr}, SpO2 ${v.spo2}, BP ${v.sys}/${v.dia}, RR ${v.rr}, EtCO2 ${v.etco2}, T ${v.temp}`,
@@ -217,6 +224,7 @@ export function HostPanel({ backend, code }: Props) {
   const endSession = async () => {
     hostLog({ type: 'scenario', detail: 'Session ended by instructor' });
     saveNotes(code, []);
+    forgetRoom(code);
     // leave first, so this page doesn't flash "room does not exist" while the room is deleted
     navigate('/');
     await backend.endRoom(code).catch(() => undefined);
@@ -250,7 +258,7 @@ export function HostPanel({ backend, code }: Props) {
   const vitalsPending = VITAL_FIELDS.some((f) => Math.abs(staged[f.key] - scenario.vitals[f.key]) > 0.01);
 
   const joinUrl = `${location.origin}${location.pathname}#/join/${code}`;
-  const ttfs = timeToFirstShock(events, scenario.startedAt);
+  const ttfs = timeToFirstShock(events, scenario.startedAt, scenario.resetAt);
   const memberList = Object.entries(members).sort((a, b) => a[1].joinedAt - b[1].joinedAt);
   const shocks = events.filter((e) => e.type === 'shock').length;
 
@@ -339,17 +347,15 @@ export function HostPanel({ backend, code }: Props) {
                       value={staged[f.key]}
                       onChange={(e) => setStaged({ ...staged, [f.key]: Number(e.target.value) })}
                     />
-                    <input
-                      type="number"
+                    <NumField
                       className="v-num"
+                      label={f.label}
                       min={f.min}
                       max={f.max}
                       step={f.step}
                       value={staged[f.key]}
-                      onChange={(e) => setStaged({ ...staged, [f.key]: Number(e.target.value) })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') applyVitals(0);
-                      }}
+                      onCommit={(n) => setStaged({ ...staged, [f.key]: n })}
+                      onEnter={(n) => applyVitals(0, { ...staged, [f.key]: n })}
                     />
                     <span className="v-unit">{f.unit}</span>
                     {onMonitor(f.key) ? (
@@ -380,17 +386,20 @@ export function HostPanel({ backend, code }: Props) {
               ))}
             </div>
             <div className="row apply">
-              <button className={`primary ${vitalsPending ? 'pending' : ''}`} onClick={() => applyVitals(0)}>
+              <button className={`primary ${vitalsPending ? 'pending' : ''}`} onClick={() => applyVitals(0)} disabled={!vitalsValid(staged)}>
                 Apply now
               </button>
-              <button onClick={() => applyVitals(trendSec || 30)}>Trend over</button>
+              <button onClick={() => applyVitals(trendSec || 30)} disabled={!vitalsValid(staged)}>
+                Trend over
+              </button>
               <input type="number" min={5} max={600} value={trendSec || 30} onChange={(e) => setTrendSec(Number(e.target.value))} className="v-num" aria-label="Trend seconds" />
               <span>s</span>
               <button className="ghost" onClick={() => setStaged(roundVitals(eff.vitals))} title="Undo slider edits: put the sliders back to the live values">
                 Undo edits
               </button>
             </div>
-            {vitalsPending && <p className="pending-note">Not on the monitor yet: press Apply now (or Enter) to send these vitals.</p>}
+            {!vitalsValid(staged) && <p className="pending-note">BP diastolic must be lower than systolic.</p>}
+            {vitalsPending && vitalsValid(staged) && <p className="pending-note">Not on the monitor yet: press Apply now (or Enter) to send these vitals.</p>}
           </section>
 
           <section className="card primary-card">
@@ -522,11 +531,17 @@ export function HostPanel({ backend, code }: Props) {
                 </label>
                 <label>
                   HR
-                  <input
-                    type="number"
+                  <NumField
                     className="v-num"
+                    label="HR after conversion"
+                    min={0}
+                    max={250}
+                    step={1}
                     value={scenario.shockPlan.toHr}
-                    onChange={(e) => write({ shockPlan: { ...scenario.shockPlan, toHr: Number(e.target.value) } })}
+                    onCommit={(n) => {
+                      if (n !== scenario.shockPlan.toHr) write({ shockPlan: { ...scenario.shockPlan, toHr: n } });
+                    }}
+                    live={false}
                   />
                 </label>
               </div>
@@ -570,7 +585,7 @@ export function HostPanel({ backend, code }: Props) {
             }
           >
             <div className="row">
-              <button className="primary" onClick={() => downloadText(`par2monitor-${code}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`, eventsToCsv(events, scenario.startedAt, chronological(notes).map((n) => ({ at: n.at, clockMs: n.clockMs, detail: noteDetail(n) }))))}>
+              <button className="primary" onClick={() => downloadText(`par2monitor-${code}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`, eventsToCsv(events, scenario.startedAt, chronological(notes).map((n) => ({ at: n.at, clockMs: n.clockMs, detail: noteDetail(n) })), scenario.resetAt))}>
                 Export CSV
               </button>
               <button
@@ -585,7 +600,7 @@ export function HostPanel({ backend, code }: Props) {
             <ol className="feed" ref={feedRef}>
               {[...events].reverse().map((e, i) => (
                 <li key={`${e.at}-${i}`} className={`ev ev-${e.type} ev-by-${e.role}`}>
-                  <span className="ev-t">{fmtElapsed(e.at - scenario.startedAt)}</span>
+                  <span className="ev-t">{fmtElapsed(eventClock(e, scenario.startedAt))}</span>
                   <span className="ev-who">{e.who}</span>
                   <span className="ev-d">{e.detail}</span>
                 </li>
@@ -596,5 +611,57 @@ export function HostPanel({ backend, code }: Props) {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * A number box that can be cleared and retyped: while typing, only in-range values reach the
+ * slider (`live`); Enter or leaving the box commits the value, clamped to the range. An empty box
+ * puts the last value back instead of sending 0.
+ */
+function NumField({
+  value, min, max, step, onCommit, onEnter, className, label, live = true,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onCommit: (n: number) => void;
+  onEnter?: (n: number) => void;
+  className?: string;
+  label: string;
+  live?: boolean;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const parse = (t: string) => (t.trim() === '' || !Number.isFinite(Number(t)) ? null : clampToField(Number(t), min, max, step));
+  const commit = () => {
+    const n = text == null ? value : parse(text) ?? value;
+    setText(null);
+    if (n !== value) onCommit(n);
+    return n;
+  };
+  return (
+    <input
+      type="number"
+      className={className}
+      aria-label={label}
+      min={min}
+      max={max}
+      step={step}
+      value={text ?? value}
+      onChange={(e) => {
+        const t = e.target.value;
+        setText(t);
+        const n = Number(t);
+        if (live && t.trim() !== '' && Number.isFinite(n) && n >= min && n <= max) onCommit(n);
+      }}
+      onBlur={() => commit()}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          const n = commit();
+          onEnter?.(n);
+        }
+      }}
+    />
   );
 }
