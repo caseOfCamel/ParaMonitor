@@ -10,6 +10,7 @@ import { JoinQr } from './JoinQr';
 import { Collapsible } from './Collapsible';
 import { navigate } from '../nav';
 import { LogoMark } from '../components/Logo';
+import { VersionTag } from '../components/VersionTag';
 import { PROCEDURES, doneProcedures, visibilityFor, type Procedure } from '../shared/procedures';
 import { BUILT_IN_PRESETS, loadUserPresets, presetFromScenario, saveUserPresets, type Preset } from './presets';
 
@@ -239,7 +240,9 @@ export function HostPanel({ backend, code }: Props) {
         <div className="host-brand">
           <LogoMark size={46} title="PAR2Monitor" />
           <div>
-            <div className="host-title">Instructor panel</div>
+            <div className="host-title">
+              Instructor panel <VersionTag />
+            </div>
             <div className="host-sub">Training simulator. Not for clinical use.</div>
           </div>
         </div>

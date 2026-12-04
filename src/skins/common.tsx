@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { DeviceView } from '../device/useDevice';
 import { WaveformStrip } from '../waveform/WaveformStrip';
+import { APP_VERSION } from '../shared/appVersion';
 
 export const dash = (v: number | null | undefined, digits = 0) => (v == null ? '---' : digits ? v.toFixed(digits) : String(v));
 
@@ -127,7 +128,7 @@ export function BootScreen({ className = '' }: { className?: string }) {
       <div className="boot-bar">
         <i />
       </div>
-      <div className="boot-foot">Not for clinical use</div>
+      <div className="boot-foot">Not for clinical use · Software {APP_VERSION}</div>
     </div>
   );
 }
