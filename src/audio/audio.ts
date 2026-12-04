@@ -133,6 +133,16 @@ export class DeviceAudio {
     }
   }
 
+  /** Scenario time limit reached: two rounds of alarm beeps, then "Time's up" in the AED voice. */
+  timeUp() {
+    for (const at of [0, 0.9]) {
+      this.beep(880, 160, 'square', 0.4, at);
+      this.beep(880, 160, 'square', 0.4, at + 0.25);
+      this.beep(880, 160, 'square', 0.4, at + 0.5);
+    }
+    window.setTimeout(() => this.speak("Time's up."), 1800);
+  }
+
   speak(text: string) {
     if (this.muted || !this.voice || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();

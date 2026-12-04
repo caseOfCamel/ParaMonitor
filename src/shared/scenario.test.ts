@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkAlarms, clockElapsed, defaultScenario, effectiveState, interpolateVitals, normalizeScenario } from './scenario';
+import { TIME_LIMIT_MS, checkAlarms, clockElapsed, timeUpDue, defaultScenario, effectiveState, interpolateVitals, normalizeScenario } from './scenario';
 
 describe('scenario helpers', () => {
   it('interpolates a vitals trend linearly', () => {
@@ -94,5 +94,23 @@ describe('vitals after a pulseless preset', () => {
   it('applying vitals with a heart rate of 0 keeps the patient pulseless', () => {
     const applied = { ...vsa, vitals: { ...vsa.vitals, etco2: 20 }, vitalsFrom: vsa.vitals, trendStartAt: 5000 };
     expect(effectiveState(applied, null, 6000).hasPulse).toBe(false);
+  });
+});
+
+describe("time's up at 12:00", () => {
+  const run = { startedAt: 0, clockRunning: true, pausedAt: 0, resetAt: 0 };
+  it('sounds once the running clock reaches 12:00', () => {
+    expect(TIME_LIMIT_MS).toBe(720_000);
+    expect(timeUpDue(run, 719_000, null)).toBe(false);
+    expect(timeUpDue(run, 720_200, null)).toBe(true);
+  });
+  it('sounds only once per run, and again after Restart', () => {
+    expect(timeUpDue(run, 721_000, 0)).toBe(false);
+    const restarted = { ...run, startedAt: 800_000, pausedAt: 800_000, resetAt: 800_000 };
+    expect(timeUpDue(restarted, 800_000 + 720_500, 0)).toBe(true);
+  });
+  it('stays quiet when paused, or when a device only sees the clock long after 12:00', () => {
+    expect(timeUpDue({ ...run, clockRunning: false, pausedAt: 730_000 }, 900_000, null)).toBe(false);
+    expect(timeUpDue(run, 15 * 60_000, null)).toBe(false);
   });
 });

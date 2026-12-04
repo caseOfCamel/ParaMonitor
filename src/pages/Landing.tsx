@@ -37,7 +37,7 @@ export function Landing({ backend }: { backend: SyncBackend }) {
             <polyline points="0,18 14,18 18,12 22,18 26,18 30,2 34,30 38,18 46,18 50,14 54,18 64,18" fill="none" stroke="#3cff5a" strokeWidth="2.5" strokeLinejoin="round" />
           </svg>
         </div>
-        <h1>ParaMonitor</h1>
+        <h1>PAR2Monitor</h1>
         <p className="tag">Monitor / defibrillator simulator for paramedic training</p>
         <p className="disclaimer">Training simulator only. Never use on patients.</p>
 

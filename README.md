@@ -1,4 +1,4 @@
-# ParaMonitor
+# PAR2Monitor
 
 A browser-based monitor/defibrillator **training simulator** for paramedic students.
 An instructor (Host) runs the scenario on one device. Learners join with a 4-letter code on

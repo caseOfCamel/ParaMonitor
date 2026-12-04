@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeDecision, chargeTimeMs } from '../engine/analysis';
 import { initialDeviceState, reduce, type DeviceEvent, type DeviceMode, type DeviceState, type Effect } from '../engine/deviceMachine';
+import { useTimeUp } from '../audio/useTimeUp';
 import { DeviceAudio } from '../audio/audio';
 import { rhythmInfo } from '../shared/rhythms';
 import { checkAlarms, effectiveState, meanArterial, type AlarmState, type EffectiveState } from '../shared/scenario';
@@ -195,6 +196,10 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
     toastTimer.current = window.setTimeout(() => setToast(null), 2000);
   }, []);
 
+  // --- 12:00 on the scenario clock: alarm + "Time's up" -------------------------------
+  const timeUpToast = useCallback(() => showToast("TIME'S UP"), [showToast]);
+  useTimeUp(scenario, now, audio, timeUpToast);
+
   // --- device state machine ----------------------------------------------------------
   const dispatch = useCallback(
     (event: DeviceEvent) => {
@@ -281,7 +286,8 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
       // HR comes from the ECG when there is one, otherwise it is the pulse rate from the SpO2 probe.
       hr: !v.hr && !ecgLead ? null : ecgLead ? (info.countable || (effective.instructorVitals && vit.hr >= 1) ? Math.round(vit.hr) : null) : perfusing ? Math.round(vit.hr) : null,
       spo2Shown: v.spo2,
-      spo2: v.spo2 && perfusing ? Math.round(vit.spo2) : null,
+      // The instructor's SpO2 always shows once the probe is on, even in a pulseless rhythm (e.g. VSA).
+      spo2: v.spo2 ? Math.round(vit.spo2) : null,
       pleth: v.pleth,
       nibpShown: v.nibp,
       rrShown: v.rr && co2Active,
