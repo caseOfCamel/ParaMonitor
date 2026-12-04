@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeDecision, chargeTimeMs } from '../engine/analysis';
-import { initialDeviceState, reduce, type DeviceEvent, type DeviceMode, type DeviceState, type Effect } from '../engine/deviceMachine';
+import { initialDeviceState, reduce, type DeviceEvent, type DeviceState, type Effect } from '../engine/deviceMachine';
 import { useTimeUp } from '../audio/useTimeUp';
 import { DeviceAudio } from '../audio/audio';
 import { rhythmInfo } from '../shared/rhythms';
@@ -56,7 +56,6 @@ export interface DeviceActions {
   disarm(): void;
   setEnergy(j: number): void;
   stepEnergy(dir: 1 | -1): void;
-  setMode(m: DeviceMode): void;
   startNibp(): void;
   cycleLead(): void;
   toggleMute(): void;
@@ -105,7 +104,8 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
   const [conversion, setConversion] = useState<Conversion | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(() => backend.serverNow());
-  const [device, setDevice] = useState<DeviceState>(() => initialDeviceState(backend.serverNow(), defaultEnergy));
+  // learners only ever use AED mode
+  const [device, setDevice] = useState<DeviceState>(() => initialDeviceState(backend.serverNow(), defaultEnergy, 'aed'));
   const [nibp, setNibp] = useState<NibpState>({ status: 'idle', cuff: 0, reading: null });
   const [lead, setLead] = useState<EcgLead>('II');
   const [muted, setMuted] = useState(false);
@@ -447,7 +447,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
     audio.stopAll();
     audio.setAlarm(false);
     window.speechSynthesis?.cancel();
-    const off = { ...initialDeviceState(backend.serverNow(), defaultEnergy), padsAttached: deviceRef.current.padsAttached };
+    const off = { ...initialDeviceState(backend.serverNow(), defaultEnergy, 'aed'), padsAttached: deviceRef.current.padsAttached };
     deviceRef.current = off;
     setDevice(off);
     setCo2On(false);
@@ -488,7 +488,6 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
         const j = ENERGY_STEPS[Math.min(ENERGY_STEPS.length - 1, Math.max(0, i))];
         dispatch({ type: 'SET_ENERGY', joules: j });
       }),
-      setMode: on((m: DeviceMode) => dispatch({ type: 'SET_MODE', mode: m })),
       startNibp: on(startNibp),
       cycleLead: on(() => {
         setLead((l) => (l === 'II' ? 'PADS' : 'II'));

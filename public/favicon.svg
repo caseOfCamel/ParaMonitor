@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -9 104 104">
+  <defs>
+    <mask id="gap">
+      <rect x="-2" y="-9" width="104" height="104" fill="#fff"/>
+      <rect x="14" y="35.6" width="14" height="8.8" fill="#000"/>
+      <rect x="72" y="35.6" width="14" height="8.8" fill="#000"/>
+    </mask>
+  </defs>
+  <g fill="none" stroke="#3acacb" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4.5" y="4.5" width="91" height="65" rx="8" stroke-width="6"/>
+    <path mask="url(#gap)" stroke-width="4" d="M50 61 C40 55 22.5 45.5 21.5 33 C20.6 21.5 28 13.5 36.5 13.5 C43 13.5 47.2 16.6 50 20.2 C52.8 16.6 57 13.5 63.5 13.5 C72 13.5 79.4 21.5 78.5 33 C77.5 45.5 60 55 50 61 Z"/>
+    <polyline stroke-width="4" points="15.5,40 37.5,40 44,23.5 50.5,51.5 57.5,30 61,40 84.5,40"/>
+    <path d="M31 81.5 H69" stroke-width="6"/>
+  </g>
+  <rect x="41.5" y="71" width="17" height="9" fill="#3acacb"/>
+</svg>

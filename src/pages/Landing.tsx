@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { defaultScenario } from '../shared/scenario';
 import { ROOM_CODE_LENGTH, normalizeCode, type SyncBackend } from '../sync';
 import { navigate } from '../nav';
+import { LogoFull } from '../components/Logo';
 
 export function Landing({ backend }: { backend: SyncBackend }) {
   const [code, setCode] = useState('');
@@ -32,12 +33,7 @@ export function Landing({ backend }: { backend: SyncBackend }) {
   return (
     <div className="landing">
       <div className="landing-card">
-        <div className="logo-mark" aria-hidden>
-          <svg viewBox="0 0 64 32" width="96" height="48">
-            <polyline points="0,18 14,18 18,12 22,18 26,18 30,2 34,30 38,18 46,18 50,14 54,18 64,18" fill="none" stroke="#3cff5a" strokeWidth="2.5" strokeLinejoin="round" />
-          </svg>
-        </div>
-        <h1>PAR2Monitor</h1>
+        <LogoFull size={132} />
         <p className="tag">Monitor / defibrillator simulator for paramedic training</p>
         <p className="disclaimer">Training simulator only. Never use on patients.</p>
 

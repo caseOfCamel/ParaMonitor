@@ -14,9 +14,9 @@ instructor allows.
 | Area | Functional |
 | --- | --- |
 | Monitoring | 3-lead ECG + HR, SpO2 + pleth (pulse rate "PR" and pulse tone when ECG is off), NIBP (realistic cycle), RR, EtCO2 + capnography (X-series: switched on with the soft key beside the CO2 icon), Temp |
-| Defib | Analyze (AED flow with voice prompts), energy select, Charge (tone, charge time by energy), Shock, Disarm, 60 s auto-disarm, pads check, AED/Manual mode |
+| Defib | Analyze (AED flow with voice prompts), energy select, Charge (tone, charge time by energy), Shock, Disarm, 60 s auto-disarm, pads check, AED mode only |
 | Audio | QRS / pulse beep (pitch follows SpO2), alarms, charge/ready tones, voice prompts, mute |
-| Host | 12 rhythms, amplitude, CPR/motion artifact, normal or shark-fin capnography, vitals with trends, procedure switches (what the learner has attached), shock outcome (stay or convert), next-Analyze result (random by default), alarm limits, presets, live learner list and event feed |
+| Host | 12 rhythms, amplitude, CPR/motion artifact, normal or shark-fin capnography, vitals with trends, procedure switches (what the learner has attached), shock outcome (stay or convert), next-Analyze result (random by default), presets, live learner list and event feed |
 | Log | Timestamped events per room, time to first shock, CSV export |
 
 Every other key on both skins (Pacer, Sync, 12-Lead, Print, Event, Options, speed dial, and so on)
@@ -89,7 +89,7 @@ tabs of the same browser only. That is handy for trying it out and for developme
    *Analyzing, stand clear* → shock advised → auto-charge → *Push shock* → shock →
    *Begin CPR* with a 2:00 countdown → *Stop CPR, press analyze* → learner presses Analyze → …
    A no-shock result also goes straight to CPR with a fresh 2:00. An unanswered prompt is
-   repeated every 15 s. Learners can still press Analyze during CPR, or switch to Manual mode.
+   repeated every 15 s. Learners can still press Analyze during CPR. There is no manual mode.
 7. The **Scenario clock** sits at 00:00 until you press **Start timer**. **Pause timer** holds it,
    Start carries on from there. **Restart** resets the whole scenario: clock back to 00:00
    and stopped, default vitals and rhythm, no procedures ticked, settings back to default (the

@@ -83,7 +83,8 @@ input[type='range'] {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: radial-gradient(ellipse at top, #1b2430, var(--bg) 60%);
+  /* navy glow from the logo's own background */
+  background: radial-gradient(ellipse at top, #10264a, var(--bg) 62%);
 }
 .landing-card {
   box-sizing: border-box;
@@ -100,9 +101,42 @@ input[type='range'] {
   flex-direction: column;
   gap: 12px;
 }
-.landing-card h1 {
-  margin: 4px 0;
-  font-size: 30px;
+.logo-full {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+.logo-svg {
+  display: block;
+  filter: drop-shadow(0 0 10px rgba(58, 202, 203, 0.25));
+}
+.landing-card h1.logo-word {
+  margin: 10px 0 0;
+  font-family: 'Montserrat', system-ui, sans-serif;
+  font-weight: 800;
+  font-size: clamp(28px, 8vw, 40px);
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+  color: #fff;
+}
+.logo-two {
+  color: #00b8f8;
+}
+.logo-tagline {
+  font-family: 'Montserrat', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: clamp(11px, 3.2vw, 14px);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: #b4e2f8;
+  margin-bottom: 6px;
+}
+.host-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .tag {
   color: var(--muted);

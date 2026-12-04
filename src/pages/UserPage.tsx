@@ -131,7 +131,6 @@ function Device({ backend, code, name, onEnded }: { backend: SyncBackend; code: 
   if (!view.ready) return <div className="center-msg">Connecting to room {code}…</div>;
 
   const lp = view.scenario!.skin === 'lp15';
-  const on = view.power === 'on';
   const devW = lp ? LP_W : XS_W;
   const devH = lp ? LP_H : XS_H - XS_TOP;
   const dock = pickDock(win.w, win.h, devW, devH);
@@ -144,9 +143,6 @@ function Device({ backend, code, name, onEnded }: { backend: SyncBackend; code: 
           Room <b>{code}</b> · {name}
         </span>
         {view.power === 'off' && <span className="lb-hint">Press {lp ? 'ON' : 'the power button'} to start the monitor</span>}
-        <button disabled={!on} onClick={() => view.actions.setMode(view.device.mode === 'aed' ? 'manual' : 'aed')} title="Switch AED / manual mode">
-          {view.device.mode === 'aed' ? 'AED mode' : 'Manual mode'}
-        </button>
         <button onClick={view.actions.toggleMute}>{view.muted ? 'Unmute' : 'Mute'}</button>
         {fs.supported && <button onClick={fs.toggle}>{fs.active ? 'Exit full screen' : 'Full screen'}</button>}
         <button className="ghost" onClick={() => navigate('/')}>
