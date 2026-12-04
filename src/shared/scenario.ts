@@ -55,6 +55,8 @@ export function normalizeScenario(raw: Partial<Scenario> | null | undefined, now
     ...d,
     ...rest,
     capnoShape: rest.capnoShape === 'bronchospasm' ? 'bronchospasm' : 'normal',
+    // the ECG artifact setting was removed; older rooms may still have one saved
+    artifact: 'none',
     // rooms from before the Start/Pause clock had a clock that was always running
     clockRunning: rest.clockRunning ?? (rest.startedAt != null && rest.pausedAt == null),
     pausedAt: rest.pausedAt ?? rest.startedAt ?? d.pausedAt,

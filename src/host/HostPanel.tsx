@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { RHYTHM_LIST, rhythmInfo } from '../shared/rhythms';
 import { ALL_VISIBLE, NONE_VISIBLE, TIME_LIMIT_MS, clockElapsed, defaultScenario, effectiveState } from '../shared/scenario';
 import { DeviceAudio } from '../audio/audio';
@@ -302,39 +302,55 @@ export function HostPanel({ backend, code }: Props) {
             <h2>Vitals</h2>
             <div className="vitals-table">
               {VITAL_FIELDS.map((f) => (
-                <div className="vital-row" key={f.key}>
-                  <span className="v-label">{f.label}</span>
-                  <input
-                    type="range"
-                    min={f.min}
-                    max={f.max}
-                    step={f.step}
-                    value={staged[f.key]}
-                    onChange={(e) => setStaged({ ...staged, [f.key]: Number(e.target.value) })}
-                  />
-                  <input
-                    type="number"
-                    className="v-num"
-                    min={f.min}
-                    max={f.max}
-                    step={f.step}
-                    value={staged[f.key]}
-                    onChange={(e) => setStaged({ ...staged, [f.key]: Number(e.target.value) })}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') applyVitals(0);
-                    }}
-                  />
-                  <span className="v-unit">{f.unit}</span>
-                  {onMonitor(f.key) ? (
-                    <span className="v-live" title="Live value on the monitor">
-                      {f.key === 'temp' ? eff.vitals[f.key].toFixed(1) : Math.round(eff.vitals[f.key])}
-                    </span>
-                  ) : (
-                    <span className="v-live off" title={`Not on the learner monitor yet: tick ${NEEDS[f.key]} under Procedures completed`}>
-                      off
-                    </span>
+                <Fragment key={f.key}>
+                  <div className="vital-row">
+                    <span className="v-label">{f.label}</span>
+                    <input
+                      type="range"
+                      min={f.min}
+                      max={f.max}
+                      step={f.step}
+                      value={staged[f.key]}
+                      onChange={(e) => setStaged({ ...staged, [f.key]: Number(e.target.value) })}
+                    />
+                    <input
+                      type="number"
+                      className="v-num"
+                      min={f.min}
+                      max={f.max}
+                      step={f.step}
+                      value={staged[f.key]}
+                      onChange={(e) => setStaged({ ...staged, [f.key]: Number(e.target.value) })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') applyVitals(0);
+                      }}
+                    />
+                    <span className="v-unit">{f.unit}</span>
+                    {onMonitor(f.key) ? (
+                      <span className="v-live" title="Live value on the monitor">
+                        {f.key === 'temp' ? eff.vitals[f.key].toFixed(1) : Math.round(eff.vitals[f.key])}
+                      </span>
+                    ) : (
+                      <span className="v-live off" title={`Not on the learner monitor yet: tick ${NEEDS[f.key]} under Procedures completed`}>
+                        off
+                      </span>
+                    )}
+                  </div>
+                  {f.key === 'etco2' && (
+                    <label className="check shark-fin" title="Shark-fin capnography waveform (bronchospasm, e.g. asthma or COPD). Applies straight away.">
+                      <input
+                        type="checkbox"
+                        checked={scenario.capnoShape === 'bronchospasm'}
+                        onChange={(e) => {
+                          const fin = e.target.checked;
+                          write({ capnoShape: fin ? 'bronchospasm' : 'normal' });
+                          hostLog({ type: 'scenario', detail: `Capnography: ${fin ? 'shark fin (bronchospasm)' : 'normal'}` });
+                        }}
+                      />{' '}
+                      Shark-fin capnography
+                    </label>
                   )}
-                </div>
+                </Fragment>
               ))}
             </div>
             <div className="row apply">
@@ -485,36 +501,6 @@ export function HostPanel({ backend, code }: Props) {
                 ECG amplitude <b>{scenario.amplitude.toFixed(1)}×</b>
                 <input type="range" min={0.2} max={2} step={0.1} value={scenario.amplitude} onChange={(e) => write({ amplitude: Number(e.target.value) })} />
               </label>
-            </div>
-            <div className="seg">
-              <span>Artifact</span>
-              {(['none', 'cpr', 'motion'] as const).map((a) => (
-                <button
-                  key={a}
-                  className={scenario.artifact === a ? 'on' : ''}
-                  onClick={() => {
-                    write({ artifact: a });
-                    hostLog({ type: 'scenario', detail: `Artifact: ${a}` });
-                  }}
-                >
-                  {a === 'none' ? 'None' : a === 'cpr' ? 'CPR' : 'Motion'}
-                </button>
-              ))}
-            </div>
-            <div className="seg">
-              <span>Capnography</span>
-              {(['normal', 'bronchospasm'] as const).map((c) => (
-                <button
-                  key={c}
-                  className={scenario.capnoShape === c ? 'on' : ''}
-                  onClick={() => {
-                    write({ capnoShape: c });
-                    hostLog({ type: 'scenario', detail: `Capnography: ${c === 'normal' ? 'normal' : 'shark fin (bronchospasm)'}` });
-                  }}
-                >
-                  {c === 'normal' ? 'Normal' : 'Shark fin'}
-                </button>
-              ))}
             </div>
           </Collapsible>
         </div>
