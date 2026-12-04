@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { defaultScenario } from '../shared/scenario';
-import { normalizeCode, type SyncBackend } from '../sync';
+import { ROOM_CODE_LENGTH, normalizeCode, type SyncBackend } from '../sync';
 import { navigate } from '../nav';
 
 export function Landing({ backend }: { backend: SyncBackend }) {
@@ -24,7 +24,7 @@ export function Landing({ backend }: { backend: SyncBackend }) {
   const join = async (e: React.FormEvent) => {
     e.preventDefault();
     const c = normalizeCode(code);
-    if (c.length !== 6) return setErr('Room codes have 6 characters.');
+    if (c.length !== ROOM_CODE_LENGTH) return setErr(`Room codes have ${ROOM_CODE_LENGTH} letters.`);
     if (!(await backend.roomExists(c))) return setErr(`No room ${c}. Check the code with your instructor.`);
     navigate(`/join/${c}`);
   };
@@ -51,12 +51,12 @@ export function Landing({ backend }: { backend: SyncBackend }) {
           </div>
           <form className="landing-box" onSubmit={join}>
             <h2>Learner</h2>
-            <p>Enter the 6-character code from your instructor.</p>
+            <p>Enter the {ROOM_CODE_LENGTH}-letter code from your instructor.</p>
             <input
               className="code-input"
               value={code}
               onChange={(e) => setCode(normalizeCode(e.target.value))}
-              placeholder="ABC123"
+              placeholder="ABCD"
               autoCapitalize="characters"
               autoComplete="off"
               aria-label="Room code"

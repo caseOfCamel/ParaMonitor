@@ -49,7 +49,7 @@ Key decisions
 
 ```
 rooms/
-  {code}/                         6-char join code, e.g. "K7QF2M"
+  {code}/                         4-letter join code, e.g. "KQFM"
     meta/
       hostUid: string             anonymous-auth uid of the Host
       createdAt: number           server timestamp

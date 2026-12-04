@@ -1,7 +1,7 @@
 # ParaMonitor
 
 A browser-based monitor/defibrillator **training simulator** for paramedic students.
-An instructor (Host) runs the scenario on one device. Learners join with a 6-character code on
+An instructor (Host) runs the scenario on one device. Learners join with a 4-letter code on
 their own tablets or laptops and operate a simulated monitor that only shows what the
 instructor allows.
 

@@ -39,14 +39,16 @@ export interface SyncBackend {
   leaveRoom(code: string): void;
 }
 
-const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I
+/** Letters only, without I and O (easily misread); 24^4 ≈ 330,000 codes. */
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+export const ROOM_CODE_LENGTH = 4;
 
-export function randomRoomCode(len = 6, rand: () => number = Math.random): string {
+export function randomRoomCode(len = ROOM_CODE_LENGTH, rand: () => number = Math.random): string {
   let s = '';
   for (let i = 0; i < len; i++) s += CODE_ALPHABET[Math.floor(rand() * CODE_ALPHABET.length)];
   return s;
 }
 
 export function normalizeCode(input: string): string {
-  return input.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  return input.toUpperCase().replace(/[^A-Z]/g, '').slice(0, ROOM_CODE_LENGTH);
 }
