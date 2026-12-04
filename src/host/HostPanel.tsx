@@ -322,7 +322,7 @@ export function HostPanel({ backend, code }: Props) {
       </header>
 
       <div className="host-grid">
-        {/* ------------- column 1: vitals, monitor brand, presets ------------- */}
+        {/* ------------- column 1: vitals, procedures, presets ------------- */}
         <div className="host-col">
           <section className="card primary-card">
             <h2>Vitals</h2>
@@ -394,14 +394,23 @@ export function HostPanel({ backend, code }: Props) {
           </section>
 
           <section className="card primary-card">
-            <h2>Monitor Brand</h2>
-            <div className="seg big">
-              <button className={scenario.skin === 'xseries' ? 'on' : ''} onClick={() => write({ skin: 'xseries' })}>
-                ZOLL X-Series
-              </button>
-              <button className={scenario.skin === 'lp15' ? 'on' : ''} onClick={() => write({ skin: 'lp15' })}>
-                LifePak 15
-              </button>
+            <h2>
+              Procedures completed
+              <span className="mini">
+                <button onClick={() => setAllProcedures(true)}>All</button>
+                <button onClick={() => setAllProcedures(false)}>None</button>
+              </span>
+            </h2>
+            <div className="vis-grid">
+              {PROCEDURES.map((p) => {
+                const isOn = done.includes(p.id);
+                return (
+                  <label key={p.id} className={`toggle ${isOn ? 'on' : ''}`} title={`Shows: ${p.hint}`}>
+                    <input type="checkbox" checked={isOn} onChange={(e) => setProcedure(p, e.target.checked)} />
+                    <span className="tg-label">{p.label}</span>
+                  </label>
+                );
+              })}
             </div>
           </section>
 
@@ -424,29 +433,9 @@ export function HostPanel({ backend, code }: Props) {
           </Collapsible>
         </div>
 
-        {/* ------------- column 2: procedures and instructor notes (notes always right under procedures) ------------- */}
+        {/* ------------- column 2: instructor notes, monitor brand ------------- */}
+        {/* (one column on a phone: the order is set in styles.css) */}
         <div className="host-col">
-          <section className="card primary-card">
-            <h2>
-              Procedures completed
-              <span className="mini">
-                <button onClick={() => setAllProcedures(true)}>All</button>
-                <button onClick={() => setAllProcedures(false)}>None</button>
-              </span>
-            </h2>
-            <div className="vis-grid">
-              {PROCEDURES.map((p) => {
-                const isOn = done.includes(p.id);
-                return (
-                  <label key={p.id} className={`toggle ${isOn ? 'on' : ''}`} title={`Shows: ${p.hint}`}>
-                    <input type="checkbox" checked={isOn} onChange={(e) => setProcedure(p, e.target.checked)} />
-                    <span className="tg-label">{p.label}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </section>
-
           <NotesCard
             code={code}
             notes={notes}
@@ -458,6 +447,18 @@ export function HostPanel({ backend, code }: Props) {
             onAdd={(n) => setNotes([...notes, n])}
             onDelete={(id) => setNotes(notes.filter((n) => n.id !== id))}
           />
+          <section className="card primary-card">
+            <h2>Monitor Brand</h2>
+            <div className="seg big">
+              <button className={scenario.skin === 'xseries' ? 'on' : ''} onClick={() => write({ skin: 'xseries' })}>
+                ZOLL X-Series
+              </button>
+              <button className={scenario.skin === 'lp15' ? 'on' : ''} onClick={() => write({ skin: 'lp15' })}>
+                LifePak 15
+              </button>
+            </div>
+          </section>
+
         </div>
 
         {/* ------------- column 3: shock, rhythm, learners, log ------------- */}

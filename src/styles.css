@@ -1112,3 +1112,23 @@ details summary {
 .note-del:focus-visible {
   opacity: 1;
 }
+/* one column (phone): cards flow as one list in this order: Vitals, Procedures completed,
+   Instructor notes, Monitor Brand, Shock settings, Rhythm, Scenario presets, Learners, Event log */
+@media (max-width: 699px) {
+  .host-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .host-col {
+    display: contents;
+  }
+  .host-col:nth-child(1) > :nth-child(1) { order: 1; } /* vitals */
+  .host-col:nth-child(1) > :nth-child(2) { order: 2; } /* procedures */
+  .host-col:nth-child(2) > :nth-child(1) { order: 3; } /* notes */
+  .host-col:nth-child(2) > :nth-child(2) { order: 4; } /* monitor brand */
+  .host-col:nth-child(3) > :nth-child(1) { order: 5; } /* shock */
+  .host-col:nth-child(3) > :nth-child(2) { order: 6; } /* rhythm */
+  .host-col:nth-child(1) > :nth-child(3) { order: 7; } /* presets */
+  .host-col:nth-child(3) > :nth-child(n + 3) { order: 8; } /* learners, event log */
+}

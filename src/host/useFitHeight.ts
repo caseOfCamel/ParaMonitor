@@ -15,7 +15,10 @@ export function useFitHeight({ minPx = 160, bottomPx = 40, minWidth = 1200 } = {
         return;
       }
       const top = el.getBoundingClientRect().top + window.scrollY;
-      el.style.maxHeight = `${Math.max(minPx, Math.floor(window.innerHeight - top - bottomPx))}px`;
+      // leave room for any cards below this one in its column (e.g. Monitor Brand under the notes)
+      let below = 0;
+      for (let n = el.closest('.card')?.nextElementSibling; n; n = n.nextElementSibling) below += n.getBoundingClientRect().height + 14;
+      el.style.maxHeight = `${Math.max(minPx, Math.floor(window.innerHeight - top - bottomPx - below))}px`;
     };
     fit();
     window.addEventListener('resize', fit);
