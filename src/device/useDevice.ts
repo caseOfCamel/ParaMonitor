@@ -275,10 +275,11 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
     const co2Active = scenario.skin !== 'xseries' || co2On;
     return {
       ecgLead,
-      hrShown: v.hr,
+      // Pads or 3-lead give an ECG, and any ECG gives a heart rate.
+      hrShown: v.hr || !!ecgLead,
       hrFromSpo2: v.hr && !ecgLead,
       // HR comes from the ECG when there is one, otherwise it is the pulse rate from the SpO2 probe.
-      hr: !v.hr ? null : ecgLead ? (info.countable || (effective.instructorVitals && vit.hr >= 1) ? Math.round(vit.hr) : null) : perfusing ? Math.round(vit.hr) : null,
+      hr: !v.hr && !ecgLead ? null : ecgLead ? (info.countable || (effective.instructorVitals && vit.hr >= 1) ? Math.round(vit.hr) : null) : perfusing ? Math.round(vit.hr) : null,
       spo2Shown: v.spo2,
       spo2: v.spo2 && perfusing ? Math.round(vit.spo2) : null,
       pleth: v.pleth,

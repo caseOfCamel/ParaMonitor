@@ -15,6 +15,16 @@ interface Props {
   code: string;
 }
 
+const NEEDS: Record<VitalKey, string> = {
+  hr: 'Defib pads, 3-lead ECG or SpO2 probe',
+  spo2: 'SpO2 probe on',
+  sys: 'BP cuff on',
+  dia: 'BP cuff on',
+  rr: 'EtCO2 line connected',
+  etco2: 'EtCO2 line connected',
+  temp: 'Temp probe on',
+};
+
 const VITAL_FIELDS: { key: VitalKey; label: string; unit: string; min: number; max: number; step: number }[] = [
   { key: 'hr', label: 'HR', unit: 'bpm', min: 0, max: 250, step: 1 },
   { key: 'spo2', label: 'SpO2', unit: '%', min: 0, max: 100, step: 1 },
@@ -119,7 +129,10 @@ export function HostPanel({ backend, code }: Props) {
 
   const applyVitals = (seconds: number) => {
     const t = backend.serverNow();
-    write({ vitalsFrom: currentVitals(), vitals: { ...staged }, trendStartAt: t, trendDurationMs: seconds * 1000 });
+    // Always after the last rhythm / preset change, so these vitals count as the instructor's own
+    // (they then override a pulseless preset such as VSA), even if the clock offset shifted.
+    const start = Math.max(t, scenario.rhythmSetAt + 1);
+    write({ vitalsFrom: currentVitals(), vitals: { ...staged }, trendStartAt: start, trendDurationMs: seconds * 1000 });
     const v = staged;
     hostLog({
       type: 'vitals',
@@ -206,6 +219,14 @@ export function HostPanel({ backend, code }: Props) {
     setStaged(roundVitals(fresh.vitals));
     hostLog({ type: 'scenario', detail: 'Scenario restarted: clock 00:00, vitals, rhythm, procedures and settings reset' });
   };
+
+  // which procedure puts each vital on the learner monitor
+  const vis = scenario.visibility;
+  const onMonitor = (k: VitalKey) =>
+    ({ hr: vis.hr || vis.ecg || vis.pads, spo2: vis.spo2, sys: vis.nibp, dia: vis.nibp, rr: vis.rr, etco2: vis.etco2, temp: vis.temp })[k];
+
+  // the sliders differ from what the monitor is heading to: remind the instructor to apply
+  const vitalsPending = VITAL_FIELDS.some((f) => Math.abs(staged[f.key] - scenario.vitals[f.key]) > 0.01);
 
   const joinUrl = `${location.origin}${location.pathname}#/join/${code}`;
   const ttfs = timeToFirstShock(events, scenario.startedAt);
@@ -294,16 +315,25 @@ export function HostPanel({ backend, code }: Props) {
                     step={f.step}
                     value={staged[f.key]}
                     onChange={(e) => setStaged({ ...staged, [f.key]: Number(e.target.value) })}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') applyVitals(0);
+                    }}
                   />
                   <span className="v-unit">{f.unit}</span>
-                  <span className="v-live" title="Live value on the monitor">
-                    {f.key === 'temp' ? eff.vitals[f.key].toFixed(1) : Math.round(eff.vitals[f.key])}
-                  </span>
+                  {onMonitor(f.key) ? (
+                    <span className="v-live" title="Live value on the monitor">
+                      {f.key === 'temp' ? eff.vitals[f.key].toFixed(1) : Math.round(eff.vitals[f.key])}
+                    </span>
+                  ) : (
+                    <span className="v-live off" title={`Not on the learner monitor yet: tick ${NEEDS[f.key]} under Procedures completed`}>
+                      off
+                    </span>
+                  )}
                 </div>
               ))}
             </div>
             <div className="row apply">
-              <button className="primary" onClick={() => applyVitals(0)}>
+              <button className={`primary ${vitalsPending ? 'pending' : ''}`} onClick={() => applyVitals(0)}>
                 Apply now
               </button>
               <button onClick={() => applyVitals(trendSec || 30)}>Trend over</button>
@@ -313,6 +343,7 @@ export function HostPanel({ backend, code }: Props) {
                 Reset
               </button>
             </div>
+            {vitalsPending && <p className="pending-note">Not on the monitor yet: press Apply now (or Enter) to send these vitals.</p>}
           </section>
 
           <section className="card primary-card">

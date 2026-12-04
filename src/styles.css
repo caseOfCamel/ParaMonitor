@@ -348,6 +348,17 @@ html.no-scroll body {
 .host-clock b.paused {
   color: var(--muted);
 }
+button.primary.pending {
+  animation: applypulse 1s ease-in-out infinite alternate;
+}
+@keyframes applypulse {
+  to { box-shadow: 0 0 0 4px rgba(240, 180, 41, 0.55); }
+}
+.pending-note {
+  margin: 6px 0 0;
+  color: var(--warn);
+  font-size: 13px;
+}
 .host-end {
   display: flex;
   gap: 8px;
@@ -558,6 +569,11 @@ button.danger-outline {
   color: #7ef29b;
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+.v-live.off {
+  color: var(--muted);
+  font-style: italic;
+  cursor: help;
 }
 .v-map {
   font-size: 12px;
