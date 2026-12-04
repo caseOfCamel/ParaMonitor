@@ -2,7 +2,7 @@ import type { DeviceView } from '../device/useDevice';
 import { WaveformStrip } from '../waveform/WaveformStrip';
 import { analyzePrompted } from '../engine/deviceMachine';
 import { clockElapsed } from '../shared/scenario';
-import { BootScreen, Key, Toast, alarmText, clock, dash, elapsed, lpSpo2 } from './common';
+import { BootScreen, Key, Toast, clock, dash, elapsed, lpMessage, lpSpo2 } from './common';
 import { CprOverlay, phaseLabel } from './XSeriesSkin';
 
 export const LP_W = 1200;
@@ -27,7 +27,6 @@ export function LP15Skin({ view }: { view: DeviceView }) {
   const { device, display: d, power } = view;
   const s = view.scenario!;
   const on = power === 'on';
-  const alarm = on && view.now > view.alarmsSilencedUntil ? alarmText(view) : null;
   const charged = device.phase === 'charged';
   const silenced = on && view.now <= view.alarmsSilencedUntil;
   const n = view.nibp;
@@ -155,9 +154,6 @@ export function LP15Skin({ view }: { view: DeviceView }) {
                 {!d.pleth && <div className="lp-off" style={{ color: C.spo2 }}>SpO2 NO SENSOR</div>}
                 <WaveformStrip engine={view.engine} channel="pleth" color={C.spo2} enabled={d.pleth} range={[-0.15, 1.35]} lineWidth={1.5} widthMm={120} />
               </div>
-              <div className={`lp-prompt ${charged ? 'charged' : ''} ${alarm ? 'alarm-text' : ''}`}>
-                {alarm ? <span className="blink">{alarm}</span> : device.message}
-              </div>
               <div className="lp-ch co2">
                 <div className="lp-ch-label right mid" style={{ color: C.co2 }}>
                   CO2
@@ -169,6 +165,12 @@ export function LP15Skin({ view }: { view: DeviceView }) {
                 {!d.capno && <div className="lp-off" style={{ color: C.co2 }}>CO2 NO LINE</div>}
                 <WaveformStrip engine={view.engine} channel="capno" color={C.co2} enabled={d.capno} range={[-2, co2Max]} lineWidth={1.5} widthMm={120} />
               </div>
+            </div>
+
+            {/* Message area: AED prompts are never covered by alarms. Like the real LP15, an alarm
+                shows as the flashing vital sign and the tone, not as text here. */}
+            <div className={`lp-prompt ${charged ? 'charged' : ''}`} role="status">
+              {lpMessage(device.message, silenced)}
             </div>
 
             <div className="lp-status">
