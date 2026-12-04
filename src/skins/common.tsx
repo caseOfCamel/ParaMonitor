@@ -8,6 +8,13 @@ export const dash = (v: number | null | undefined, digits = 0) => (v == null ? '
 /** LP15-style SpO2 readout: anything under 50 % shows as "<50", like the real monitor. */
 export const lpSpo2 = (v: number | null) => (v == null ? '---' : v < 50 ? '<50' : String(v));
 
+/**
+ * LP15-style message area text. The device's AED prompt always wins; alarms never replace it
+ * (on the real monitor an alarm is the tone plus the flashing vital sign). With no prompt, the
+ * area shows ALARMS SILENCED while alarms are silenced, as the real one does.
+ */
+export const lpMessage = (deviceMessage: string, alarmsSilenced: boolean) => deviceMessage || (alarmsSilenced ? 'ALARMS SILENCED' : '');
+
 export function clock(now: number) {
   const d = new Date(now);
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
