@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "check-cases": "vitest run src/cases/privateCases.test.ts",
     "typecheck": "tsc -b --noEmit",
     "deploy": "npm run build && firebase deploy"
   },

@@ -159,3 +159,38 @@ loop per strip.
 4. LP15-style skin
 5. Host panel
 6. Logging + CSV export
+
+## 6. Solo practice: case files and the results checker
+
+Solo practice runs the course's scenario cases without an instructor. Phase 1 (this code) is
+the data format and the checker; there are no screens yet.
+
+**Privacy.** The course cases are private. Case files are never committed to this repo or
+bundled into the app. They live in a folder outside the repo (by default `../paramonitor-cases`
+next to it) and, once phase 2 lands, in the database under the course access code. The only
+cases in the repo are the fictional fixtures in `src/cases/fixtures` (numbered 9.9.x). The
+validator rejects any case file that contains an email address or a field it doesn't know.
+
+**Files** (`src/cases`):
+
+- `catalog.ts`: the fixed vocabulary: actions, exam steps, questions, patient facts, domains and
+  categories. Case files can only use these ids.
+- `directives.ts`: the four PCP directives (Bronchoconstriction, CPAP, Supraglottic Airway,
+  Analgesia) as data: indications, conditions, contraindications, formulations (with
+  look-alikes), routes, doses, repeat limits, CPAP titration.
+- `types.ts`: the case file format and the run's event log (`RunEvent`, times in seconds).
+- `runView.ts`: reads a log against a case: matching events, the state the patient was in at
+  each point, and the facts and vitals true then.
+- `checkTargets.ts`: time, order, mustDo and never targets → hit, missed or not applicable.
+- `checkDirectives.ts`: each Directive check → decision, indication, conditions (measured
+  first?), contraindications (asked or assumed?), 5 rights, dose, repeat timing. Giving
+  something the directive doesn't allow is flagged critical; it never changes the patient.
+- `debrief.ts`: puts it together: targets (missed critical first, then missed, then hit; no
+  scores or percentages), directive rows and the critical list.
+- `validate.ts`: `checkCase()` = shape and reference checks + the self-test.
+
+**Self-test.** Every case file carries two scripted runs. The model run must hit every target
+(each one must apply) and get every Directive check fully right. The mistakes run must miss
+exactly the targets it lists and be flagged critical for exactly the items it lists; if the case
+uses a directive, at least one critical directive error is required. Run `npm run check-cases`
+(or set `CASES_DIR`) to check the real case files before uploading them.
