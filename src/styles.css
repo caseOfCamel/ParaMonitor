@@ -978,3 +978,137 @@ details summary {
   flex: none;
   align-self: center;
 }
+
+/* ---------- instructor notes (under Procedures completed) ---------- */
+.notes-card .mini {
+  align-items: center;
+}
+.notes-count {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  margin-right: 4px;
+}
+.note-compose {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.note-compose textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  min-height: 58px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: #0d1014;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.note-compose textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.note-side {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.note-stamp {
+  font-size: 13px;
+  padding: 2px 8px;
+  color: var(--muted);
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+.note-stamp.held {
+  color: var(--warn);
+  border-color: rgba(240, 180, 41, 0.5);
+}
+.note-tags {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+.note-tag {
+  font-size: 13px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: transparent;
+}
+.note-tag.good.on {
+  border-color: var(--accent);
+  background: rgba(63, 174, 90, 0.18);
+}
+.note-tag.improve.on {
+  border-color: var(--warn);
+  background: rgba(240, 180, 41, 0.16);
+}
+.notes-empty {
+  margin: 0;
+}
+.notes-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.note {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  padding: 6px 4px 6px 9px;
+  border-radius: 8px;
+  background: #13171c;
+  border-left: 3px solid var(--line);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.note.good {
+  border-left-color: var(--accent);
+}
+.note.improve {
+  border-left-color: var(--warn);
+}
+.note-t {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  padding-top: 1px;
+}
+.note-d {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.note-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-right: 6px;
+}
+.note-badge.good {
+  color: var(--accent);
+}
+.note-badge.improve {
+  color: var(--warn);
+}
+.note-del {
+  border: none;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0.5;
+}
+.note:hover .note-del,
+.note-del:focus-visible {
+  opacity: 1;
+}

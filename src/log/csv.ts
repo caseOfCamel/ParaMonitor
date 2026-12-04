@@ -19,11 +19,19 @@ const esc = (v: unknown) => {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-export function eventsToCsv(events: LogEvent[], startedAt: number): string {
+/** An instructor note as a CSV row: stamped with its own scenario-clock time. */
+export interface CsvNote {
+  at: number;
+  clockMs: number;
+  detail: string;
+}
+
+export function eventsToCsv(events: LogEvent[], startedAt: number, notes: CsvNote[] = []): string {
   const header = ['timestamp_iso', 'elapsed', 'who', 'role', 'type', 'detail', 'energy_j', 'rhythm'];
-  const rows = [...events]
-    .sort((a, b) => a.at - b.at)
-    .map((e) => [
+  const noteRows = notes.map((n) => ({ at: n.at, row: [new Date(n.at).toISOString(), fmtElapsed(n.clockMs), 'Instructor', 'host', 'note', n.detail, '', ''] }));
+  const eventRows = events.map((e) => ({
+    at: e.at,
+    row: [
       new Date(e.at).toISOString(),
       fmtElapsed(e.at - startedAt),
       e.who,
@@ -32,7 +40,9 @@ export function eventsToCsv(events: LogEvent[], startedAt: number): string {
       e.detail,
       e.energy ?? '',
       e.rhythm ? rhythmInfo(e.rhythm).short : '',
-    ]);
+    ],
+  }));
+  const rows = [...eventRows, ...noteRows].sort((a, b) => a.at - b.at).map((r) => r.row);
   const ttfs = timeToFirstShock(events, startedAt);
   const summary = [[], ['summary', 'time_to_first_shock', ttfs == null ? 'no shock' : fmtElapsed(ttfs)], ['summary', 'total_shocks', events.filter((e) => e.type === 'shock').length]];
   return [header, ...rows, ...summary].map((r) => r.map(esc).join(',')).join('\n');
