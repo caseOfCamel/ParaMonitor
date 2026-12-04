@@ -17,7 +17,7 @@ interface Props {
 
 const VITAL_FIELDS: { key: VitalKey; label: string; unit: string; min: number; max: number; step: number }[] = [
   { key: 'hr', label: 'HR', unit: 'bpm', min: 0, max: 250, step: 1 },
-  { key: 'spo2', label: 'SpO2', unit: '%', min: 50, max: 100, step: 1 },
+  { key: 'spo2', label: 'SpO2', unit: '%', min: 0, max: 100, step: 1 },
   { key: 'sys', label: 'BP systolic', unit: 'mmHg', min: 0, max: 260, step: 1 },
   { key: 'dia', label: 'BP diastolic', unit: 'mmHg', min: 0, max: 160, step: 1 },
   { key: 'rr', label: 'Resp rate', unit: '/min', min: 0, max: 60, step: 1 },

@@ -2,7 +2,7 @@ import type { DeviceView } from '../device/useDevice';
 import { WaveformStrip } from '../waveform/WaveformStrip';
 import { analyzePrompted } from '../engine/deviceMachine';
 import { clockElapsed } from '../shared/scenario';
-import { BootScreen, Key, Toast, alarmText, clock, dash, elapsed } from './common';
+import { BootScreen, Key, Toast, alarmText, clock, dash, elapsed, lpSpo2 } from './common';
 import { CprOverlay, phaseLabel } from './XSeriesSkin';
 
 export const LP_W = 1200;
@@ -87,7 +87,7 @@ export function LP15Skin({ view }: { view: DeviceView }) {
                   SpO2 <span>%</span>
                 </div>
                 {bell}
-                <div className="lp-val xl" style={{ color: C.spo2 }}>{d.spo2Shown ? dash(d.spo2) : '---'}</div>
+                <div className="lp-val xl" style={{ color: C.spo2 }}>{d.spo2Shown ? lpSpo2(d.spo2) : '---'}</div>
               </div>
               <div className={`lp-tile ${view.alarms.etco2 || view.alarms.rr ? 'alarm' : ''}`}>
                 <div className="lp-hdr" style={{ color: C.co2 }}>
