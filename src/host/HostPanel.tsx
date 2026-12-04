@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RHYTHM_LIST, rhythmInfo } from '../shared/rhythms';
-import { ALL_VISIBLE, NONE_VISIBLE, clockElapsed, defaultScenario, effectiveState } from '../shared/scenario';
-import type { AlarmKey, Conversion, LogEvent, Member, RhythmId, Scenario, ShockDecision, VitalKey, Vitals } from '../shared/types';
+import { ALL_VISIBLE, NONE_VISIBLE, TIME_LIMIT_MS, clockElapsed, defaultScenario, effectiveState } from '../shared/scenario';
+import { DeviceAudio } from '../audio/audio';
+import { useTimeUp } from '../audio/useTimeUp';
+import type { Conversion, LogEvent, Member, RhythmId, Scenario, ShockDecision, VitalKey, Vitals } from '../shared/types';
 import type { NewEvent, SyncBackend } from '../sync/backend';
 import { downloadText, eventsToCsv, fmtElapsed, timeToFirstShock } from '../log/csv';
 import { JoinQr } from './JoinQr';
 import { Collapsible } from './Collapsible';
 import { navigate } from '../nav';
+import { LogoMark } from '../components/Logo';
 import { PROCEDURES, doneProcedures, visibilityFor, type Procedure } from '../shared/procedures';
 import { BUILT_IN_PRESETS, loadUserPresets, presetFromScenario, saveUserPresets, type Preset } from './presets';
 
@@ -33,14 +36,6 @@ const VITAL_FIELDS: { key: VitalKey; label: string; unit: string; min: number; m
   { key: 'rr', label: 'Resp rate', unit: '/min', min: 0, max: 60, step: 1 },
   { key: 'etco2', label: 'EtCO2', unit: 'mmHg', min: 0, max: 100, step: 1 },
   { key: 'temp', label: 'Temp', unit: '°C', min: 30, max: 43, step: 0.1 },
-];
-
-const ALARM_FIELDS: { key: AlarmKey; label: string }[] = [
-  { key: 'hr', label: 'HR' },
-  { key: 'spo2', label: 'SpO2' },
-  { key: 'sys', label: 'NIBP sys' },
-  { key: 'rr', label: 'RR' },
-  { key: 'etco2', label: 'EtCO2' },
 ];
 
 const roundVitals = (v: Vitals): Vitals => ({
@@ -85,6 +80,11 @@ export function HostPanel({ backend, code }: Props) {
     const id = window.setInterval(() => setNow(backend.serverNow()), 500);
     return () => window.clearInterval(id);
   }, [backend]);
+
+  // the instructor hears the 12:00 "Time's up" too (audio unlocks on the first tap)
+  const audio = useMemo(() => new DeviceAudio(), []);
+  useEffect(() => () => audio.dispose(), [audio]);
+  useTimeUp(scenario, now, audio);
 
   const eff = useMemo(() => (scenario ? effectiveState(scenario, conversion, now) : null), [scenario, conversion, now]);
 
@@ -234,11 +234,14 @@ export function HostPanel({ backend, code }: Props) {
   const shocks = events.filter((e) => e.type === 'shock').length;
 
   return (
-    <div className="host">
+    <div className="host" onPointerDown={() => audio.unlock()}>
       <header className="host-head">
-        <div>
-          <div className="host-title">Instructor panel</div>
-          <div className="host-sub">Training simulator. Not for clinical use.</div>
+        <div className="host-brand">
+          <LogoMark size={46} title="PAR2Monitor" />
+          <div>
+            <div className="host-title">Instructor panel</div>
+            <div className="host-sub">Training simulator. Not for clinical use.</div>
+          </div>
         </div>
         <div className="host-code" title="Learners enter this code">
           <span>Room code</span>
@@ -262,7 +265,9 @@ export function HostPanel({ backend, code }: Props) {
         </div>
         <div className="host-clock">
           <span>Scenario clock</span>
-          <b className={scenario.clockRunning ? '' : 'paused'}>{fmtElapsed(clockElapsed(scenario, now))}</b>
+          <b className={`${scenario.clockRunning ? '' : 'paused'} ${clockElapsed(scenario, now) >= TIME_LIMIT_MS ? 'time-up' : ''}`} title="Time's up sounds at 12:00">
+            {fmtElapsed(clockElapsed(scenario, now))}
+          </b>
           <button className="primary" onClick={startClock} disabled={scenario.clockRunning}>
             Start timer
           </button>
@@ -291,7 +296,7 @@ export function HostPanel({ backend, code }: Props) {
       </header>
 
       <div className="host-grid">
-        {/* ------------- column 1: vitals, procedures, presets, rhythm ------------- */}
+        {/* ------------- column 1: vitals, procedures, presets ------------- */}
         <div className="host-col">
           <section className="card primary-card">
             <h2>Vitals</h2>
@@ -384,67 +389,9 @@ export function HostPanel({ backend, code }: Props) {
             </div>
             <button onClick={savePreset}>Save current as preset</button>
           </Collapsible>
-
-          <Collapsible
-            title="Rhythm"
-            summary={
-              <>
-                <b>{rhythmInfo(eff.rhythm).label}</b>
-                {eff.converted && <span className="badge">converted by shock</span>}
-                {!eff.hasPulse && <span className="badge danger">no pulse</span>}
-              </>
-            }
-          >
-            <div className="rhythm-grid">
-              {RHYTHM_LIST.map((r) => (
-                <button key={r.id} className={`rhythm-btn ${eff.rhythm === r.id ? 'on' : ''} ${r.shockable ? 'shockable' : ''}`} onClick={() => setRhythm(r.id)}>
-                  {r.short}
-                </button>
-              ))}
-            </div>
-            <label className="check">
-              <input type="checkbox" checked={keepHr} onChange={(e) => setKeepHr(e.target.checked)} /> Keep current HR when changing rhythm
-            </label>
-            <div className="row">
-              <label>
-                ECG amplitude <b>{scenario.amplitude.toFixed(1)}×</b>
-                <input type="range" min={0.2} max={2} step={0.1} value={scenario.amplitude} onChange={(e) => write({ amplitude: Number(e.target.value) })} />
-              </label>
-            </div>
-            <div className="seg">
-              <span>Artifact</span>
-              {(['none', 'cpr', 'motion'] as const).map((a) => (
-                <button
-                  key={a}
-                  className={scenario.artifact === a ? 'on' : ''}
-                  onClick={() => {
-                    write({ artifact: a });
-                    hostLog({ type: 'scenario', detail: `Artifact: ${a}` });
-                  }}
-                >
-                  {a === 'none' ? 'None' : a === 'cpr' ? 'CPR' : 'Motion'}
-                </button>
-              ))}
-            </div>
-            <div className="seg">
-              <span>Capnography</span>
-              {(['normal', 'bronchospasm'] as const).map((c) => (
-                <button
-                  key={c}
-                  className={scenario.capnoShape === c ? 'on' : ''}
-                  onClick={() => {
-                    write({ capnoShape: c });
-                    hostLog({ type: 'scenario', detail: `Capnography: ${c === 'normal' ? 'normal' : 'shark fin (bronchospasm)'}` });
-                  }}
-                >
-                  {c === 'normal' ? 'Normal' : 'Shark fin'}
-                </button>
-              ))}
-            </div>
-          </Collapsible>
         </div>
 
-        {/* ------------- column 2: skin, shock ------------- */}
+        {/* ------------- column 2: monitor brand, shock, rhythm ------------- */}
         <div className="host-col">
           <section className="card primary-card">
             <h2>Monitor Brand</h2>
@@ -512,6 +459,64 @@ export function HostPanel({ backend, code }: Props) {
               </div>
             )}
           </section>
+
+          <Collapsible
+            title="Rhythm"
+            summary={
+              <>
+                <b>{rhythmInfo(eff.rhythm).label}</b>
+                {eff.converted && <span className="badge">converted by shock</span>}
+                {!eff.hasPulse && <span className="badge danger">no pulse</span>}
+              </>
+            }
+          >
+            <div className="rhythm-grid">
+              {RHYTHM_LIST.map((r) => (
+                <button key={r.id} className={`rhythm-btn ${eff.rhythm === r.id ? 'on' : ''} ${r.shockable ? 'shockable' : ''}`} onClick={() => setRhythm(r.id)}>
+                  {r.short}
+                </button>
+              ))}
+            </div>
+            <label className="check">
+              <input type="checkbox" checked={keepHr} onChange={(e) => setKeepHr(e.target.checked)} /> Keep current HR when changing rhythm
+            </label>
+            <div className="row">
+              <label>
+                ECG amplitude <b>{scenario.amplitude.toFixed(1)}×</b>
+                <input type="range" min={0.2} max={2} step={0.1} value={scenario.amplitude} onChange={(e) => write({ amplitude: Number(e.target.value) })} />
+              </label>
+            </div>
+            <div className="seg">
+              <span>Artifact</span>
+              {(['none', 'cpr', 'motion'] as const).map((a) => (
+                <button
+                  key={a}
+                  className={scenario.artifact === a ? 'on' : ''}
+                  onClick={() => {
+                    write({ artifact: a });
+                    hostLog({ type: 'scenario', detail: `Artifact: ${a}` });
+                  }}
+                >
+                  {a === 'none' ? 'None' : a === 'cpr' ? 'CPR' : 'Motion'}
+                </button>
+              ))}
+            </div>
+            <div className="seg">
+              <span>Capnography</span>
+              {(['normal', 'bronchospasm'] as const).map((c) => (
+                <button
+                  key={c}
+                  className={scenario.capnoShape === c ? 'on' : ''}
+                  onClick={() => {
+                    write({ capnoShape: c });
+                    hostLog({ type: 'scenario', detail: `Capnography: ${c === 'normal' ? 'normal' : 'shark fin (bronchospasm)'}` });
+                  }}
+                >
+                  {c === 'normal' ? 'Normal' : 'Shark fin'}
+                </button>
+              ))}
+            </div>
+          </Collapsible>
         </div>
 
         {/* ------------- column 3: learners, log, secondary settings ------------- */}
@@ -541,7 +546,7 @@ export function HostPanel({ backend, code }: Props) {
             }
           >
             <div className="row">
-              <button className="primary" onClick={() => downloadText(`paramonitor-${code}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`, eventsToCsv(events, scenario.startedAt))}>
+              <button className="primary" onClick={() => downloadText(`par2monitor-${code}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.csv`, eventsToCsv(events, scenario.startedAt))}>
                 Export CSV
               </button>
               <button
@@ -564,38 +569,6 @@ export function HostPanel({ backend, code }: Props) {
             </ol>
           </Collapsible>
 
-
-          <Collapsible title="Monitor & alarm settings" summary={<span className="muted">alarms {scenario.alarmsEnabled ? 'on' : 'off'}</span>}>
-            <div className="row">
-              <label>
-                NIBP cycle
-                <input type="number" className="v-num" min={5} max={90} value={scenario.nibpCycleSec} onChange={(e) => write({ nibpCycleSec: Number(e.target.value) })} /> s
-              </label>
-              <label className="check">
-                <input type="checkbox" checked={scenario.alarmsEnabled} onChange={(e) => write({ alarmsEnabled: e.target.checked })} /> Alarms on
-              </label>
-            </div>
-            <div className="limits">
-              {ALARM_FIELDS.map((f) => (
-                <div key={f.key} className="limit-row">
-                  <span>{f.label}</span>
-                  <input
-                    type="number"
-                    className="v-num"
-                    value={scenario.alarmLimits[f.key].low}
-                    onChange={(e) => write({ alarmLimits: { ...scenario.alarmLimits, [f.key]: { ...scenario.alarmLimits[f.key], low: Number(e.target.value) } } })}
-                  />
-                  <span>to</span>
-                  <input
-                    type="number"
-                    className="v-num"
-                    value={scenario.alarmLimits[f.key].high}
-                    onChange={(e) => write({ alarmLimits: { ...scenario.alarmLimits, [f.key]: { ...scenario.alarmLimits[f.key], high: Number(e.target.value) } } })}
-                  />
-                </div>
-              ))}
-            </div>
-          </Collapsible>
         </div>
       </div>
     </div>

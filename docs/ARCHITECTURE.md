@@ -1,6 +1,6 @@
-# ParaMonitor — Architecture
+# PAR2Monitor — Architecture
 
-ParaMonitor is a browser-based defibrillator/monitor **training simulator** for paramedic
+PAR2Monitor is a browser-based defibrillator/monitor **training simulator** for paramedic
 students. It is for training only and must never be used on patients.
 
 An instructor (**Host**) runs a scenario from one device. Learners (**Users**) join with a

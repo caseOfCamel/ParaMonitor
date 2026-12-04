@@ -83,9 +83,11 @@ input[type='range'] {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: radial-gradient(ellipse at top, #1b2430, var(--bg) 60%);
+  /* navy glow from the logo's own background */
+  background: radial-gradient(ellipse at top, #10264a, var(--bg) 62%);
 }
 .landing-card {
+  box-sizing: border-box;
   width: min(760px, 100%);
   background: var(--panel);
   border: 1px solid var(--line);
@@ -99,9 +101,42 @@ input[type='range'] {
   flex-direction: column;
   gap: 12px;
 }
-.landing-card h1 {
-  margin: 4px 0;
-  font-size: 30px;
+.logo-full {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 10px;
+}
+.logo-svg {
+  display: block;
+  filter: drop-shadow(0 0 10px rgba(58, 202, 203, 0.25));
+}
+.landing-card h1.logo-word {
+  margin: 10px 0 0;
+  font-family: 'Montserrat', system-ui, sans-serif;
+  font-weight: 800;
+  font-size: clamp(28px, 8vw, 40px);
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+  color: #fff;
+}
+.logo-two {
+  color: #00b8f8;
+}
+.logo-tagline {
+  font-family: 'Montserrat', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: clamp(11px, 3.2vw, 14px);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: #b4e2f8;
+  margin-bottom: 6px;
+}
+.host-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .tag {
   color: var(--muted);
@@ -117,12 +152,14 @@ input[type='range'] {
 }
 .landing-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, …): the code box must not stretch a column past the card on phones */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 16px;
   margin-top: 18px;
   text-align: left;
 }
 .landing-box {
+  min-width: 0;
   background: var(--panel-2);
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -148,6 +185,9 @@ input[type='range'] {
   letter-spacing: 0.25em;
   text-transform: uppercase;
   padding: 10px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .name-input {
   letter-spacing: normal;
@@ -163,8 +203,11 @@ input[type='range'] {
   color: var(--muted);
 }
 @media (max-width: 640px) {
+  .landing-card {
+    padding: 20px 16px;
+  }
   .landing-actions {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -347,6 +390,9 @@ html.no-scroll body {
 }
 .host-clock b.paused {
   color: var(--muted);
+}
+.host-clock b.time-up {
+  color: var(--danger);
 }
 button.primary.pending {
   animation: applypulse 1s ease-in-out infinite alternate;
@@ -571,7 +617,7 @@ button.danger-outline {
   font-variant-numeric: tabular-nums;
 }
 .v-live.off {
-  color: var(--muted);
+  color: var(--warn);
   font-style: italic;
   cursor: help;
 }

@@ -68,6 +68,21 @@ export function normalizeScenario(raw: Partial<Scenario> | null | undefined, now
   };
 }
 
+/** The scenario clock sounds "Time's up" when it reaches this. */
+export const TIME_LIMIT_MS = 12 * 60_000;
+/** A device that only sees the clock well after 12:00 (joined or reloaded late) stays quiet. */
+const TIME_UP_WINDOW_MS = 30_000;
+
+/**
+ * True when "Time's up" should sound now: the clock has just reached 12:00 and this run
+ * (identified by `resetAt`, which Restart changes) hasn't sounded yet.
+ */
+export function timeUpDue(s: Pick<Scenario, 'startedAt' | 'clockRunning' | 'pausedAt' | 'resetAt'>, now: number, soundedFor: number | null): boolean {
+  if (!s.clockRunning || soundedFor === s.resetAt) return false;
+  const e = clockElapsed(s, now);
+  return e >= TIME_LIMIT_MS && e < TIME_LIMIT_MS + TIME_UP_WINDOW_MS;
+}
+
 /** Milliseconds on the scenario clock at server time `now`. */
 export function clockElapsed(s: Pick<Scenario, 'startedAt' | 'clockRunning' | 'pausedAt'>, now: number): number {
   return Math.max(0, (s.clockRunning ? now : s.pausedAt) - s.startedAt);

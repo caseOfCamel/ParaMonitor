@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analyzeDecision, chargeTimeMs } from '../engine/analysis';
-import { initialDeviceState, reduce, type DeviceEvent, type DeviceMode, type DeviceState, type Effect } from '../engine/deviceMachine';
+import { initialDeviceState, reduce, type DeviceEvent, type DeviceState, type Effect } from '../engine/deviceMachine';
+import { useTimeUp } from '../audio/useTimeUp';
 import { DeviceAudio } from '../audio/audio';
 import { rhythmInfo } from '../shared/rhythms';
 import { checkAlarms, effectiveState, meanArterial, type AlarmState, type EffectiveState } from '../shared/scenario';
@@ -55,7 +56,6 @@ export interface DeviceActions {
   disarm(): void;
   setEnergy(j: number): void;
   stepEnergy(dir: 1 | -1): void;
-  setMode(m: DeviceMode): void;
   startNibp(): void;
   cycleLead(): void;
   toggleMute(): void;
@@ -104,7 +104,8 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
   const [conversion, setConversion] = useState<Conversion | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(() => backend.serverNow());
-  const [device, setDevice] = useState<DeviceState>(() => initialDeviceState(backend.serverNow(), defaultEnergy));
+  // learners only ever use AED mode
+  const [device, setDevice] = useState<DeviceState>(() => initialDeviceState(backend.serverNow(), defaultEnergy, 'aed'));
   const [nibp, setNibp] = useState<NibpState>({ status: 'idle', cuff: 0, reading: null });
   const [lead, setLead] = useState<EcgLead>('II');
   const [muted, setMuted] = useState(false);
@@ -195,6 +196,10 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
     toastTimer.current = window.setTimeout(() => setToast(null), 2000);
   }, []);
 
+  // --- 12:00 on the scenario clock: alarm + "Time's up" -------------------------------
+  const timeUpToast = useCallback(() => showToast("TIME'S UP"), [showToast]);
+  useTimeUp(scenario, now, audio, timeUpToast);
+
   // --- device state machine ----------------------------------------------------------
   const dispatch = useCallback(
     (event: DeviceEvent) => {
@@ -281,7 +286,8 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
       // HR comes from the ECG when there is one, otherwise it is the pulse rate from the SpO2 probe.
       hr: !v.hr && !ecgLead ? null : ecgLead ? (info.countable || (effective.instructorVitals && vit.hr >= 1) ? Math.round(vit.hr) : null) : perfusing ? Math.round(vit.hr) : null,
       spo2Shown: v.spo2,
-      spo2: v.spo2 && perfusing ? Math.round(vit.spo2) : null,
+      // The instructor's SpO2 always shows once the probe is on, even in a pulseless rhythm (e.g. VSA).
+      spo2: v.spo2 ? Math.round(vit.spo2) : null,
       pleth: v.pleth,
       nibpShown: v.nibp,
       rrShown: v.rr && co2Active,
@@ -441,7 +447,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
     audio.stopAll();
     audio.setAlarm(false);
     window.speechSynthesis?.cancel();
-    const off = { ...initialDeviceState(backend.serverNow(), defaultEnergy), padsAttached: deviceRef.current.padsAttached };
+    const off = { ...initialDeviceState(backend.serverNow(), defaultEnergy, 'aed'), padsAttached: deviceRef.current.padsAttached };
     deviceRef.current = off;
     setDevice(off);
     setCo2On(false);
@@ -482,7 +488,6 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
         const j = ENERGY_STEPS[Math.min(ENERGY_STEPS.length - 1, Math.max(0, i))];
         dispatch({ type: 'SET_ENERGY', joules: j });
       }),
-      setMode: on((m: DeviceMode) => dispatch({ type: 'SET_MODE', mode: m })),
       startNibp: on(startNibp),
       cycleLead: on(() => {
         setLead((l) => (l === 'II' ? 'PADS' : 'II'));
