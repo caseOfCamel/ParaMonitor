@@ -16,7 +16,7 @@ instructor allows.
 | Monitoring | 3-lead ECG + HR, SpO2 + pleth (pulse rate "PR" and pulse tone when ECG is off), NIBP (realistic cycle), RR, EtCO2 + capnography (X-series: switched on with the soft key beside the CO2 icon), Temp |
 | Defib | Analyze (AED flow with voice prompts), energy select, Charge (tone, charge time by energy), Shock, Disarm, 60 s auto-disarm, pads check, AED mode only |
 | Audio | QRS / pulse beep (pitch follows SpO2), alarms, charge/ready tones, voice prompts, mute |
-| Host | 12 rhythms, amplitude, CPR/motion artifact, normal or shark-fin capnography, vitals with trends, procedure switches (what the learner has attached), shock outcome (stay or convert), next-Analyze result (random by default), presets, live learner list and event feed |
+| Host | 12 rhythms, amplitude, vitals (with a shark-fin capnography checkbox beside EtCO2) with trends, procedure switches (what the learner has attached), shock outcome (stay or convert), next-Analyze result (random by default), presets, live learner list and event feed |
 | Log | Timestamped events per room, time to first shock, CSV export |
 
 Every other key on both skins (Pacer, Sync, 12-Lead, Print, Event, Options, speed dial, and so on)

@@ -616,6 +616,12 @@ button.danger-outline {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.check.shark-fin {
+  /* sits under the EtCO2 slider, lined up past the label column */
+  padding-left: 92px;
+  margin: -2px 0 2px;
+  color: var(--text);
+}
 .v-live.off {
   color: var(--warn);
   font-style: italic;
