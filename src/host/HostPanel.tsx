@@ -416,13 +416,13 @@ export function HostPanel({ backend, code }: Props) {
         {/* ------------- column 2: skin, shock ------------- */}
         <div className="host-col">
           <section className="card primary-card">
-            <h2>Learner device skin</h2>
+            <h2>Monitor Brand</h2>
             <div className="seg big">
               <button className={scenario.skin === 'xseries' ? 'on' : ''} onClick={() => write({ skin: 'xseries' })}>
-                X-series style
+                ZOLL X-Series
               </button>
               <button className={scenario.skin === 'lp15' ? 'on' : ''} onClick={() => write({ skin: 'lp15' })}>
-                LP15 style
+                LifePak 15
               </button>
             </div>
           </section>

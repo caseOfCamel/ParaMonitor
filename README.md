@@ -93,7 +93,7 @@ tabs of the same browser only. That is handy for trying it out and for developme
 7. The **Scenario clock** sits at 00:00 until you press **Start timer**. **Pause timer** holds it,
    Start carries on from there. **Restart** resets the whole scenario: clock back to 00:00
    and stopped, default vitals and rhythm, no procedures ticked, settings back to default (the
-   device skin stays), and every learner monitor turns off. Time to first shock is
+   monitor brand stays), and every learner monitor turns off. Time to first shock is
    measured from when it started.
 8. **Export CSV** at the end for debriefing.
 
