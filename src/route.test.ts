@@ -12,6 +12,9 @@ describe('hash routes', () => {
     expect(parseRoute('#/join/ABCDE').page).toBe('badCode');
     expect(parseRoute('#/join/A%20BC').page).toBe('badCode');
   });
+  it('opens solo practice', () => {
+    expect(parseRoute('#/solo')).toEqual({ page: 'solo' });
+  });
   it('falls back to the landing page', () => {
     expect(parseRoute('')).toEqual({ page: 'landing' });
     expect(parseRoute('#/whatever')).toEqual({ page: 'landing' });

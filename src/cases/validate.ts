@@ -19,7 +19,7 @@ const VITAL_KEYS = ['hr', 'spo2', 'sys', 'dia', 'rr', 'etco2', 'temp'] as const;
 const MEASURED = ['hr', 'spo2', 'sys', 'rr', 'etco2', 'temp'];
 const ROUTES = ['MDI', 'NEB', 'IM', 'IV', 'PO', 'mask', 'airway'];
 const UNITS = ['mg', 'mcg', 'puffs', 'cmH2O'];
-const TOP_KEYS = ['format', 'id', 'title', 'category', 'dispatch', 'objective', 'patient', 'answers', 'findings', 'facts', 'monitorMode', 'states', 'rules', 'targets', 'variations', 'teachingPoints', 'selfTest'];
+const TOP_KEYS = ['format', 'id', 'title', 'category', 'dispatch', 'objective', 'patient', 'answers', 'findings', 'facts', 'monitorMode', 'states', 'rules', 'targets', 'variations', 'updates', 'teachingPoints', 'selfTest'];
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 
 class Errors {
@@ -118,8 +118,12 @@ function findEmails(x: unknown, path: string, e: Errors) {
   else if (isObj(x)) for (const [k, v] of Object.entries(x)) findEmails(v, `${path}.${k}`, e);
 }
 
-/** Shape and reference checks. Returns a list of problems; empty means the shape is valid. */
-export function validateShape(x: unknown): string[] {
+/**
+ * Shape and reference checks. Returns a list of problems; empty means the shape is valid.
+ * Cases loaded in the app have had their self-test removed, so pass `selfTest: false` there.
+ */
+export function validateShape(x: unknown, opts: { selfTest?: boolean } = {}): string[] {
+  const needSelfTest = opts.selfTest ?? true;
   const e = new Errors();
   if (!isObj(x)) return ['case: must be an object'];
   for (const k of Object.keys(x)) if (!TOP_KEYS.includes(k)) e.add(k, 'unknown field');
@@ -234,10 +238,13 @@ export function validateShape(x: unknown): string[] {
   }
 
   if (!Array.isArray(x.teachingPoints) || !x.teachingPoints.every(isStr)) e.add('teachingPoints', 'must be a list of text');
+  if (x.updates !== undefined && !(Array.isArray(x.updates) && x.updates.every((u) => isObj(u) && isNum(u.atSec) && u.atSec >= 0 && isStr(u.text)))) e.add('updates', 'must be a list of { atSec, text }');
 
   // self-test runs
   const st = x.selfTest;
-  if (!isObj(st) || !isObj(st.model) || !isObj(st.mistakes)) e.add('selfTest', 'needs a model run and a mistakes run');
+  if (!needSelfTest && st === undefined) {
+    // loaded in the app: the self-test was checked before upload
+  } else if (!isObj(st) || !isObj(st.model) || !isObj(st.mistakes)) e.add('selfTest', 'needs a model run and a mistakes run');
   else {
     for (const name of ['model', 'mistakes'] as const) {
       const run = st[name] as Obj;

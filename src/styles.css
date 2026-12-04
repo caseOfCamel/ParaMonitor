@@ -88,7 +88,7 @@ input[type='range'] {
 }
 .landing-card {
   box-sizing: border-box;
-  width: min(760px, 100%);
+  width: min(900px, 100%);
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -153,7 +153,7 @@ input[type='range'] {
 .landing-actions {
   display: grid;
   /* minmax(0, …): the code box must not stretch a column past the card on phones */
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   margin-top: 18px;
   text-align: left;

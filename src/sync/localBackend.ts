@@ -176,4 +176,10 @@ export class LocalBackend implements SyncBackend {
       r.events = [];
     });
   }
+
+  /** Demo mode has no database: case files can be put in localStorage for local testing only. */
+  async getCourseCases(accessCode: string): Promise<unknown> {
+    const raw = localStorage.getItem(`paramonitor:course:${accessCode}`);
+    return raw ? (JSON.parse(raw) as unknown) : null;
+  }
 }

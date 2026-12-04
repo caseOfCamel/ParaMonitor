@@ -27,7 +27,7 @@ export function checkTarget(target: Target, run: RunView): TargetResult {
       const then = run.find(target.then);
       if (then < 0) return result('n/a', `${matchLabel(target.then)} didn't happen`);
       const first = run.find(target.first);
-      if (first >= 0 && first < then) return result('hit', `${fmtSec(run.t(first))}, before ${fmtSec(run.t(then))}`);
+      if (first >= 0 && first < then) return result('hit', `done at ${fmtSec(run.t(first))}, before ${matchLabel(target.then)} at ${fmtSec(run.t(then))}`);
       if (first < 0) return result('missed', `not done before ${matchLabel(target.then)} at ${fmtSec(run.t(then))}`);
       return result('missed', `done at ${fmtSec(run.t(first))}, after ${matchLabel(target.then)} at ${fmtSec(run.t(then))}`);
     }

@@ -5,6 +5,7 @@ import { parseRoute, type Route } from './route';
 import { Landing } from './pages/Landing';
 import { HostPage } from './pages/HostPage';
 import { UserPage } from './pages/UserPage';
+import { SoloPage } from './solo/SoloPage';
 
 export function App() {
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
@@ -33,6 +34,8 @@ export function App() {
       );
     case 'host':
       return <HostPage backend={backend} code={route.code} />;
+    case 'solo':
+      return <SoloPage backend={backend} />;
     case 'join':
       return <UserPage key={route.code} backend={backend} code={route.code} />;
     default:
