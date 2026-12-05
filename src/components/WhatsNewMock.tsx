@@ -7,7 +7,7 @@ const ITEMS = [
   {
     icon: '🎓',
     title: 'School sign-in for Lab Scenarios',
-    text: 'Sign in once with your school email to open your course’s lab scenarios. The course code is gone.',
+    text: 'Sign in once with your school email to open your course’s lab scenarios and practise cases on your own.',
     action: 'Sign in',
     go: '#signin',
   },
