@@ -692,7 +692,8 @@ export function HostPanel({ backend, code }: Props) {
     lab: labCard,
     sheet: caseSheet || noCaseYet,
   };
-  // Signed out: the original layout. Signed in to a school: lab scenarios in the middle, no presets.
+  // Signed out: the original layout, with Lab Scenarios (and its sign-in prompt) on top of the
+  // middle column. Signed in to a school: lab scenarios and case sheet in the middle, no presets.
   const columns: string[][] = unlocked
     ? [
         ['vitals', 'procedures', 'brand', 'shock', 'rhythm'],
@@ -700,8 +701,8 @@ export function HostPanel({ backend, code }: Props) {
         ['learners', 'notes', 'log'],
       ]
     : [
-        ['vitals', 'procedures', 'brand', 'lab', 'presets'],
-        ['notes'],
+        ['vitals', 'procedures', 'brand', 'presets'],
+        ['lab', 'notes'],
         ['learners', 'shock', 'rhythm', 'log'],
       ];
   const tabs: Record<PhoneTab, string[]> = {
