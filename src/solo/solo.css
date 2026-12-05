@@ -362,3 +362,8 @@ button.small {
   margin-top: 18px;
   flex-wrap: wrap;
 }
+.sp-list .sp-meds {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--warn);
+}

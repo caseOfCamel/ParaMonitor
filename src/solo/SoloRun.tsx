@@ -37,7 +37,7 @@ function initialScenario(file: CaseFile, skin: SkinId, now: number): Scenario {
 }
 
 const GROUPS: { title: string; actions: ActionId[] }[] = [
-  { title: 'Airway and breathing', actions: ['position', 'suction', 'opa', 'npa', 'pocket_mask', 'bvm', 'o2_nc', 'o2_nrb', 'coach_breathing'] },
+  { title: 'Airway and breathing', actions: ['position', 'suction', 'clear_fbao', 'opa', 'npa', 'pocket_mask', 'bvm', 'o2_nc', 'o2_nrb', 'coach_breathing'] },
   { title: 'Bleeding and trauma', actions: ['direct_pressure', 'hemostatic', 'tourniquet', 'stabilize_object', 'moist_dressing', 'eye_shield', 'splint', 'smr'] },
   { title: 'Calls and transport', actions: ['backup', 'transport', 'notify'] },
 ];
