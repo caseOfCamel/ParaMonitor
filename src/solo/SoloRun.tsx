@@ -12,6 +12,9 @@ import { FitToScreen } from '../skins/FitToScreen';
 import { LP15Skin, LP_H, LP_W } from '../skins/LP15Skin';
 import { XSeriesSkin, XS_H, XS_TOP, XS_W } from '../skins/XSeriesSkin';
 import { DirectiveCheck } from './DirectiveCheck';
+import { ExamCommand, type Pending } from './ExamCommand';
+import { matchLine } from './exam/match';
+import { toClause, type Value } from './exam/normalize';
 import { attemptSummary, SOLO_DIRECTIVES } from './directiveForm';
 import { dueHint, SENSOR_ACTIONS, SoloEngine, type Message, type Transition } from './engine';
 import type { Attempt } from './SoloPage';
@@ -53,7 +56,7 @@ const HISTORY: QuestionId[] = Object.keys(QUESTIONS) as QuestionId[];
 const SENSOR_READS: Partial<Record<ProcedureId, MeasuredVital[]>> = { leads: ['hr'], spo2: ['spo2', 'hr'], etco2: ['etco2', 'rr'], temp: ['temp'] };
 
 export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (events: RunEvent[]) => void; onQuit: () => void }) {
-  const { file, variation, skin, hints, mode } = attempt;
+  const { file, variation, skin, hints, mode, exam } = attempt;
   const room = useMemo(() => new SoloRoom(initialScenario(file, skin, Date.now())), [file, skin]);
   const engine = useMemo(() => new SoloEngine(file, variation), [file, variation]);
   const view = useDevice(room, SOLO_CODE, 'Solo');
@@ -69,6 +72,13 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
   /** CPAP pressure while CPAP is on. */
   const [cpapAt, setCpapAt] = useState<number | null>(null);
   const [, setVersion] = useState(0);
+  /** Exam mode: steps waiting on "Did you mean". */
+  const [pending, setPending] = useState<Pending[]>([]);
+  const pendingId = useRef(0);
+  // what's on the patient, read straight after a change (one typed line can do several things)
+  const attachedRef = useRef(attached);
+  const cprRef = useRef(cpr);
+  const cpapRef = useRef(cpapAt);
 
   const tNow = useCallback(() => (startRef.current == null ? 0 : Math.max(0, Math.round((Date.now() - startRef.current) / 1000))), []);
   const say = useCallback((m: Message | null) => m && setFeed((f) => [m, ...f]), []);
@@ -150,8 +160,9 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
   const doAction = (id: ActionId) => {
     const proc = SENSOR_ACTIONS[id];
     if (proc) {
-      if (attached.has(proc)) return;
-      const next = new Set(attached).add(proc);
+      if (attachedRef.current.has(proc)) return;
+      const next = new Set(attachedRef.current).add(proc);
+      attachedRef.current = next;
       setAttached(next);
       room.update((s) => ({ ...s, visibility: visibilityFor(next) }));
       record({ t: tNow(), kind: 'do', id });
@@ -163,7 +174,8 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
   };
 
   const toggleCpr = () => {
-    const on = !cpr;
+    const on = !cprRef.current;
+    cprRef.current = on;
     setCpr(on);
     room.update((s) => ({ ...s, artifact: on ? 'cpr' : 'none' }));
     record({ t: tNow(), kind: 'do', id: on ? 'cpr_start' : 'cpr_stop' });
@@ -180,7 +192,10 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
     // the summary first, so the patient's response shows after it
     say({ t, kind: 'note', title: 'Directive check', text: attemptSummary(check) });
     record({ t, kind: 'directive', check });
-    if (check.item === 'cpap' && check.give) setCpapAt(check.rights?.dose?.value ?? CPAP_TITRATION.start);
+    if (check.item === 'cpap' && check.give) {
+      cpapRef.current = check.rights?.dose?.value ?? CPAP_TITRATION.start;
+      setCpapAt(cpapRef.current);
+    }
     setDirItem(null);
   };
 
@@ -193,13 +208,92 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
       record({ t, kind: 'do', id: 'cpap_pressure', value });
       say({ t, kind: 'note', title: 'CPAP', text: `Pressure set to ${value} cmH2O.` });
     }
+    cpapRef.current = value;
     setCpapAt(value);
+  };
+
+  // ---------- Exam mode: typed lines ----------
+  const partner = (text: string): Message => ({ t: tNow(), kind: 'note', title: 'Partner', text });
+
+  /** Does one matched step, the same way its button would. */
+  const perform = (intent: string, step: { text: string; value?: Value }) => {
+    const [kind, id] = intent.split(':');
+    const t = tNow();
+    if (kind === 'ask') return record({ t, kind: 'ask', id: id as QuestionId });
+    if (kind === 'assess') return assess(id as AssessmentId);
+    if (kind === 'give') return setDirItem(id as ItemId);
+    const a = id as ActionId;
+    const proc = SENSOR_ACTIONS[a];
+    if (proc) {
+      if (attachedRef.current.has(proc)) return say(partner("That's already on."));
+      doAction(a);
+      return say({ t, kind: 'note', title: 'Done', text: ACTIONS[a] });
+    }
+    if (a === 'analyze' || a === 'shock') return say(partner(`Use the ${a === 'analyze' ? 'Analyze' : 'Shock'} button on the monitor.`));
+    if (a === 'cpr_start' || a === 'cpr_stop') {
+      if ((a === 'cpr_start') !== cprRef.current) {
+        toggleCpr();
+        return say({ t, kind: 'note', title: 'Done', text: ACTIONS[a] });
+      }
+      return say(partner(cprRef.current ? 'CPR is already going.' : "CPR isn't running."));
+    }
+    if (a === 'cpap_pressure' || a === 'cpap_off') {
+      const at = cpapRef.current;
+      if (at == null) return say(partner("CPAP isn't on."));
+      if (a === 'cpap_off') return setCpap(null);
+      const down = toClause(step.text).tokens.includes('decrease');
+      return setCpap(step.value?.value ?? at + (down ? -1 : 1) * CPAP_TITRATION.step);
+    }
+    if ((a === 'o2_nrb' || a === 'o2_nc') && step.value) {
+      record({ t, kind: 'do', id: a, value: step.value.value });
+      return say({ t, kind: 'note', title: 'Done', text: `${ACTIONS[a]} at ${step.value.value} L/min` });
+    }
+    doAction(a);
+  };
+
+  const runLine = (line: string) => {
+    say({ t: tNow(), kind: 'you', title: 'You', text: line });
+    const asks: Pending[] = [];
+    for (const s of matchLine(line)) {
+      const outcome = s.reason === 'negated' ? 'negated' : s.outcome;
+      record({ t: tNow(), kind: 'said', text: s.text, outcome, intents: s.intents });
+      if (s.outcome === 'sure') perform(s.intents[0], s);
+      else if (s.outcome === 'close') asks.push({ id: ++pendingId.current, text: s.text, intents: s.intents, value: s.value });
+      else say(partner(outcome === 'negated' ? 'Okay, holding off.' : 'Sorry, what do you want to do?'));
+    }
+    // a new line replaces questions left unanswered
+    setPending(asks);
+  };
+
+  const choose = (p: Pending, intent: string | null) => {
+    setPending((list) => list.filter((x) => x.id !== p.id));
+    record({ t: tNow(), kind: 'said', text: p.text, outcome: intent ? 'chosen' : 'dismissed', intents: intent ? [intent] : p.intents });
+    if (intent) perform(intent, p);
+    else say(partner('Okay.'));
   };
 
   const end = () => {
     record({ t: tNow(), kind: 'end' });
     onEnd([...engine.events]);
   };
+
+  const cpapBar =
+    cpapAt == null ? null : (
+      <div className="sr-cpap">
+        <span>
+          CPAP on at <b>{cpapAt} cmH2O</b>
+        </span>
+        <button className="small" disabled={cpapAt - CPAP_TITRATION.step < CPAP_TITRATION.start} onClick={() => setCpap(cpapAt - CPAP_TITRATION.step)}>
+          −{CPAP_TITRATION.step}
+        </button>
+        <button className="small" onClick={() => setCpap(cpapAt + CPAP_TITRATION.step)}>
+          +{CPAP_TITRATION.step}
+        </button>
+        <button className="small" onClick={() => setCpap(null)}>
+          Remove CPAP
+        </button>
+      </div>
+    );
 
   const lp = skin === 'lp15';
   const started = startAt != null;
@@ -211,6 +305,7 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
       <div className="sr-bar">
         <span className="sr-case">{label}</span>
         <span className="sr-clock" aria-label="Scenario clock">{clock}</span>
+        {exam && <span className="sr-badge">Exam mode</span>}
         {hints && <span className="sr-badge">Hints on</span>}
         <button onClick={view.actions.toggleMute}>{view.muted ? 'Unmute' : 'Mute'}</button>
         {started &&
@@ -262,9 +357,31 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
                     </div>
                   ))}
                 </div>
+                {exam && <ExamCommand onLine={runLine} pending={pending} onChoose={choose} />}
               </div>
               {dirItem ? (
                 <DirectiveCheck key={dirItem} item={dirItem} patient={engine.c.patient} onSubmit={submitDirective} onCancel={() => setDirItem(null)} />
+              ) : exam ? (
+                <>
+                  <details open>
+                    <summary>Monitor and CPR</summary>
+                    <div className="sr-grid">
+                      {SENSORS.map((id) => {
+                        const on = attached.has(SENSOR_ACTIONS[id]!);
+                        return (
+                          <button key={id} className={on ? 'on' : ''} disabled={on} onClick={() => doAction(id)}>
+                            {on ? `✓ ${ACTIONS[id]}` : ACTION_LABEL[id] ?? ACTIONS[id]}
+                          </button>
+                        );
+                      })}
+                      <button className={cpr ? 'on' : ''} onClick={toggleCpr}>
+                        {cpr ? 'Stop CPR' : 'Start CPR'}
+                      </button>
+                    </div>
+                    <p className="sr-note">Everything else, type it: questions, exam, treatment, medications and calls. Analyze and Shock are on the monitor.</p>
+                  </details>
+                  {cpapAt != null && cpapBar}
+                </>
               ) : (
                 <>
                 <details open>
@@ -332,22 +449,7 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
                       </div>
                     </div>
                   ))}
-                  {cpapAt != null && (
-                    <div className="sr-cpap">
-                      <span>
-                        CPAP on at <b>{cpapAt} cmH2O</b>
-                      </span>
-                      <button className="small" disabled={cpapAt - CPAP_TITRATION.step < CPAP_TITRATION.start} onClick={() => setCpap(cpapAt - CPAP_TITRATION.step)}>
-                        −{CPAP_TITRATION.step}
-                      </button>
-                      <button className="small" onClick={() => setCpap(cpapAt + CPAP_TITRATION.step)}>
-                        +{CPAP_TITRATION.step}
-                      </button>
-                      <button className="small" onClick={() => setCpap(null)}>
-                        Remove CPAP
-                      </button>
-                    </div>
-                  )}
+                  {cpapAt != null && cpapBar}
                 </details>
                 </>
               )}

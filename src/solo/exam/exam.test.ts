@@ -5,6 +5,9 @@ import { evaluate } from './evaluate';
 import { matchLine, matchStep } from './match';
 import { splitLine, toClause } from './normalize';
 import { PHRASES, type IntentKey } from './phrases';
+import { intentLabel } from './labels';
+import { describeRunEvent } from '../timeline';
+import type { CaseFile } from '../../cases/types';
 
 describe('Exam mode clean-up', () => {
   it('turns shorthand, brands and spellings into one word', () => {
@@ -81,5 +84,23 @@ describe.each(['tuning', 'holdout'] as const)('Exam mode accuracy (%s lines)', (
   });
   it('never acts on a line that means nothing, or on a negation', () => {
     expect(e.noMatchActed).toBe(0);
+  });
+});
+
+describe('exam screen helpers', () => {
+  it('splits a line at question marks, keeping each question', () => {
+    expect(splitLine('any allergies? what happened?')).toEqual(['any allergies?', 'what happened?']);
+  });
+  it('labels every phrase-bank step in plain words', () => {
+    for (const key of Object.keys(PHRASES)) {
+      const label = intentLabel(key);
+      expect(label).not.toBe(key);
+      expect(label).not.toMatch(/undefined|:\w+_/);
+    }
+  });
+  it('puts typed lines in the timeline', () => {
+    const noFile = {} as CaseFile;
+    expect(describeRunEvent({ t: 5, kind: 'said', text: 'any allergies', outcome: 'sure', intents: ['ask:allergies'] }, noFile)).toBe('You: "any allergies" → Ask: Allergies');
+    expect(describeRunEvent({ t: 6, kind: 'said', text: 'banana phone', outcome: 'none', intents: [] }, noFile)).toMatch(/not understood/);
   });
 });

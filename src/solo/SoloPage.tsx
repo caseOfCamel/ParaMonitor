@@ -23,6 +23,8 @@ export interface Attempt {
   mode: PickMode;
   skin: SkinId;
   hints: boolean;
+  /** Exam mode: the student types what they do; no lists of questions or treatments. */
+  exam: boolean;
   /** Changes on every start, so Try again gets a fresh monitor. */
   key: number;
 }
@@ -137,12 +139,15 @@ function CodeGate({ busy, error, onSubmit }: { busy: boolean; error: string | nu
 function Picker({ code, course, onStart, onChangeCode }: { code: string; course: CourseCases; onStart: (a: Omit<Attempt, 'key'>) => void; onChangeCode: () => void }) {
   const [skin, setSkin] = useState<SkinId>(() => (localStorage.getItem(SKIN_KEY) === 'lp15' ? 'lp15' : 'xseries'));
   const [hints, setHints] = useState(false);
+  // no default: the student picks Practice or Exam before every case
+  const [exam, setExam] = useState<boolean | null>(null);
   const [q, setQ] = useState('');
   const { cases } = course;
   const go = (file: CaseFile | null, mode: PickMode) => {
-    if (file) onStart({ file, variation: pickVariation(file), mode, skin, hints });
+    if (file && exam != null) onStart({ file, variation: pickVariation(file), mode, skin, hints: hints && !exam, exam });
   };
   const count = (cat: CategoryId) => cases.filter((c) => c.category === cat).length;
+  const locked = exam == null;
 
   return (
     <div className="landing solo-picker-page">
@@ -157,6 +162,17 @@ function Picker({ code, course, onStart, onChangeCode }: { code: string; course:
           </span>
         </div>
 
+        <div className="sp-mode" role="radiogroup" aria-label="Mode">
+          <button role="radio" aria-checked={exam === false} className={exam === false ? 'on' : ''} onClick={() => setExam(false)}>
+            <b>Practice</b>
+            <span>Pick from lists of questions, checks and treatments.</span>
+          </button>
+          <button role="radio" aria-checked={exam === true} className={exam === true ? 'on' : ''} onClick={() => setExam(true)}>
+            <b>Exam</b>
+            <span>Type what you say and do, like a real call. No lists, no hints.</span>
+          </button>
+        </div>
+
         <div className="sp-settings">
           <label>
             Monitor{' '}
@@ -165,10 +181,12 @@ function Picker({ code, course, onStart, onChangeCode }: { code: string; course:
               <option value="lp15">LifePak 15</option>
             </select>
           </label>
-          <label className="sp-hints">
-            <input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /> Hints
+          <label className="sp-hints" title={exam ? 'No hints in Exam mode' : undefined}>
+            <input type="checkbox" checked={hints && !exam} disabled={!!exam} onChange={(e) => setHints(e.target.checked)} /> Hints
           </label>
         </div>
+
+        {locked && cases.length > 0 && <p className="sp-lock">Choose Practice or Exam first.</p>}
 
         {cases.length === 0 ? (
           <p className="error">This course has no cases yet.</p>
@@ -177,7 +195,7 @@ function Picker({ code, course, onStart, onChangeCode }: { code: string; course:
             <section className="landing-box">
               <h3>Random case</h3>
               <p>Any case. You only get the dispatch, like a real call.</p>
-              <button className="primary big" onClick={() => go(pickRandom(cases, readRecent()), 'random')}>
+              <button className="primary big" disabled={locked} onClick={() => go(pickRandom(cases, readRecent()), 'random')}>
                 Start a random case
               </button>
             </section>
@@ -185,7 +203,7 @@ function Picker({ code, course, onStart, onChangeCode }: { code: string; course:
               <h3>By category</h3>
               <p>A random case from one category.</p>
               {(Object.keys(CATEGORIES) as CategoryId[]).map((cat) => (
-                <button key={cat} className="big" disabled={!count(cat)} onClick={() => go(pickRandom(cases, readRecent(), cat), 'category')}>
+                <button key={cat} className="big" disabled={locked || !count(cat)} onClick={() => go(pickRandom(cases, readRecent(), cat), 'category')}>
                   {CATEGORIES[cat]} <span className="sp-n">({count(cat)})</span>
                 </button>
               ))}
@@ -196,7 +214,7 @@ function Picker({ code, course, onStart, onChangeCode }: { code: string; course:
               <ul className="sp-list">
                 {searchCases(cases, q).map((c) => (
                   <li key={c.id}>
-                    <button onClick={() => go(c, 'number')}>
+                    <button disabled={locked} onClick={() => go(c, 'number')}>
                       <b>{c.id}</b> <span>{c.title}</span> <em>{CATEGORIES[c.category]}</em>
                     </button>
                   </li>
