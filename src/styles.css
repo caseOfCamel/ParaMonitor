@@ -1427,6 +1427,19 @@ details summary {
   padding: 7px 12px;
   margin: 0;
   cursor: pointer;
+  /* glows a few times when the menu loads, then sits still */
+  animation: wn-glow 1.6s ease-in-out 0.6s 4;
+}
+@keyframes wn-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(63, 174, 90, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(63, 174, 90, 0.35), 0 0 18px rgba(63, 174, 90, 0.55);
+    background: rgba(63, 174, 90, 0.3);
+    border-color: var(--accent);
+  }
 }
 .wn-chip:hover {
   background: rgba(63, 174, 90, 0.26);
@@ -1583,7 +1596,8 @@ details summary {
 @media (prefers-reduced-motion: reduce) {
   .wn-backdrop,
   .wn-pop,
-  .wn-dot {
+  .wn-dot,
+  .wn-chip {
     animation: none;
   }
 }
