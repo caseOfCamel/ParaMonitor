@@ -8,6 +8,7 @@ import type { SkinId } from '../shared/types';
 import type { SyncBackend } from '../sync';
 import { VersionTag } from '../components/VersionTag';
 import { Debrief } from './Debrief';
+import { speechLocal } from './exam/speech';
 import { pickRandom, pickVariation, readRecent, rememberAttempt, searchCases } from './picker';
 import { SoloRun } from './SoloRun';
 import './solo.css';
@@ -167,7 +168,16 @@ function Picker({ code, course, onStart, onChangeCode }: { code: string; course:
             <b>Practice</b>
             <span>Pick from lists of questions, checks and treatments.</span>
           </button>
-          <button role="radio" aria-checked={exam === true} className={exam === true ? 'on' : ''} onClick={() => setExam(true)}>
+          <button
+            role="radio"
+            aria-checked={exam === true}
+            className={exam === true ? 'on' : ''}
+            onClick={() => {
+              setExam(true);
+              // ask now about on-device speech for the mic, before any run starts
+              void speechLocal();
+            }}
+          >
             <b>Exam</b>
             <span>Type what you say and do, like a real call. No lists, no hints.</span>
           </button>

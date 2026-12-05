@@ -11,7 +11,7 @@ import type { Attempt } from './SoloPage';
 import { describeRunEvent } from './timeline';
 import { DirectiveRecall } from './DirectiveRecall';
 import { SOLO_ITEMS } from './directiveForm';
-import { changedTargets, fixLog, hasFixes, linkedEvent, unplaced, type Fix, type Fixes } from './exam/fixes';
+import { changedTargets, fixLog, hasFixes, instructorCopy, linkedEvent, unplaced, type Fix, type Fixes } from './exam/fixes';
 import { intentLabel } from './exam/labels';
 
 /** The name a student types for their reports, kept on this device only. */
@@ -75,6 +75,17 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
   const tags = useMemo(() => changedTargets(d0, d), [d0, d]);
   const patient = useMemo(() => resolveCase(file, variation).patient, [file, variation]);
   const lines = exam ? unplaced(events, fixes) : [];
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
+  const copyText = () => instructorCopy(file.id, APP_VERSION, events, fixes);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(copyText());
+      setCopied('yes');
+    } catch {
+      // no clipboard access: show the text to copy by hand
+      setCopied('no');
+    }
+  };
   const setFix = (i: number, f: Fix | null) =>
     setFixes((all) => {
       const next = { ...all };
@@ -172,6 +183,15 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
                 );
               })}
             </ul>
+            <div className="db-copy">
+              <button type="button" onClick={copy}>
+                Copy for instructor
+              </button>
+              <span className="db-none">
+                {copied === 'yes' ? 'Copied. Paste it in a message to your instructor.' : 'Copies only these lines and what you meant, with the case number. It helps the app understand more ways of saying things.'}
+              </span>
+            </div>
+            {copied === 'no' && <textarea className="db-copy-text" readOnly rows={Math.min(8, lines.length + 1)} value={copyText()} onFocus={(e) => e.currentTarget.select()} aria-label="Lines for your instructor" />}
           </section>
         )}
 

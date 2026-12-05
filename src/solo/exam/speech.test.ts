@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { matchLine } from './match';
-import { errorMessage, localStatus, makeRecognizer, recognizerClass, SPEECH_WORDS, transcriptOf } from './speech';
+import { CHECK_KEY, errorMessage, guardedLocalStatus, installLocal, localStatus, makeRecognizer, recognizerClass, SPEECH_WORDS, splitHeard, transcriptOf } from './speech';
 
 class FakeRecognizer {
   lang = '';
@@ -52,14 +52,46 @@ describe('Exam mode speech', () => {
     expect(await localStatus(broken)).toBe('none');
   });
 
+  it('asks about on-device speech once per device, and never again if the page died asking', async () => {
+    const store = new Map<string, string>();
+    const st = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    const ok = Object.assign(class extends FakeRecognizer {}, { available: async () => 'available' as const });
+    expect(await guardedLocalStatus(ok, st)).toBe('available');
+    expect(store.get(CHECK_KEY)).toBe('ok');
+    // the page crashed mid-question last time: the marker is still pending
+    store.set(CHECK_KEY, 'pending');
+    expect(await guardedLocalStatus(ok, st)).toBe('none');
+    expect(await guardedLocalStatus(ok, st)).toBe('none');
+    expect(store.get(CHECK_KEY)).toBe('crashed');
+  });
+
+  it('does not wait on a browser that never answers or never finishes downloading', async () => {
+    const store = new Map<string, string>();
+    const st = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    const silent = Object.assign(class extends FakeRecognizer {}, { available: () => new Promise<never>(() => {}), install: () => new Promise<never>(() => {}) });
+    expect(await localStatus(silent, 20)).toBe('none');
+    expect(await installLocal(silent, 20)).toBe(false);
+    const stuck = Object.assign(class extends FakeRecognizer {}, { available: async () => 'downloading' as const });
+    expect(await guardedLocalStatus(stuck, st)).toBe('none');
+  });
+
   it('joins what was heard', () => {
     const res = (t: string) => Object.assign([{ transcript: t }], { isFinal: true });
     expect(transcriptOf([res('put the pulse ox on'), res(' and check her  lungs ')])).toBe('put the pulse ox on and check her lungs');
   });
 
-  it('explains errors in plain words, and stays quiet when the student let go early', () => {
+  it('with the mic left on, each finished phrase is one line', () => {
+    const r = (t: string, isFinal: boolean) => Object.assign([{ transcript: t }], { isFinal });
+    expect(splitHeard([r('any allergies', true), r(' what hap', false)], 0)).toEqual({ lines: ['any allergies'], interim: 'what hap', next: 1 });
+    // later results only: a phrase is never sent twice
+    expect(splitHeard([r('any allergies', true), r(' what happened', true)], 1)).toEqual({ lines: ['what happened'], interim: '', next: 2 });
+    expect(splitHeard([r('any allergies', true)], 1)).toEqual({ lines: [], interim: '', next: 1 });
+  });
+
+  it('explains errors in plain words, and stays quiet about silence', () => {
     expect(errorMessage('not-allowed')).toMatch(/blocked/);
     expect(errorMessage('aborted')).toBeNull();
+    expect(errorMessage('no-speech')).toBeNull();
     expect(errorMessage('something-new')).toMatch(/type/);
   });
 

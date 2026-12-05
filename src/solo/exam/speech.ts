@@ -1,6 +1,6 @@
 /**
- * Exam mode phase 5: push-to-talk with the browser's own speech recognition (Web Speech API).
- * The text it returns goes through the same matcher as a typed line.
+ * Exam mode phase 5: a mic the student turns on and off, using the browser's own speech
+ * recognition (Web Speech API). Each finished phrase goes through the same matcher as a typed line.
  *
  * Where the browser can transcribe on the device (Chrome and Edge on a computer, after a one-time
  * English pack download), it does. Elsewhere the browser sends the spoken words to its maker's
@@ -38,24 +38,60 @@ export function recognizerClass(w: object = globalThis): RecognizerClass | null 
   return g.SpeechRecognition ?? g.webkitSpeechRecognition ?? null;
 }
 
+const within = <T>(p: Promise<T>, ms: number, fallback: T): Promise<T> => Promise.race([p, new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))]);
+
 /** On-device status: 'none' when the browser can't say (it then transcribes on its maker's service). */
-export async function localStatus(C: RecognizerClass): Promise<Availability | 'none'> {
+export async function localStatus(C: RecognizerClass, timeoutMs = 3000): Promise<Availability | 'none'> {
   if (!C.available) return 'none';
   try {
-    return await C.available({ langs: [LANG], processLocally: true });
+    return await within(C.available({ langs: [LANG], processLocally: true }), timeoutMs, 'none' as const);
   } catch {
     return 'none';
   }
 }
 
-/** Downloads the English pack for on-device use. Resolves false if it can't. */
-export async function installLocal(C: RecognizerClass): Promise<boolean> {
+/** Downloads the English pack for on-device use. Resolves false if it can't (or takes over 2 minutes). */
+export async function installLocal(C: RecognizerClass, timeoutMs = 120_000): Promise<boolean> {
   if (!C.install) return false;
   try {
-    return await C.install({ langs: [LANG], processLocally: true });
+    return await within(C.install({ langs: [LANG], processLocally: true }), timeoutMs, false);
   } catch {
     return false;
   }
+}
+
+/**
+ * Some Chromium-based browsers without Chrome's speech service (Electron apps, test browsers)
+ * crash the page when asked about on-device speech; Brave says "downloading" forever. So the
+ * question is asked once per device behind a marker: if the page died while asking, the marker is
+ * still "pending" next time, and on-device speech is never tried again there.
+ */
+export const CHECK_KEY = 'paramonitor:solo:speechCheck';
+
+export async function guardedLocalStatus(C: RecognizerClass, store: Pick<Storage, 'getItem' | 'setItem'>, timeoutMs = 3000): Promise<Availability | 'none'> {
+  const prev = store.getItem(CHECK_KEY);
+  if (prev === 'pending' || prev === 'crashed') {
+    store.setItem(CHECK_KEY, 'crashed');
+    return 'none';
+  }
+  store.setItem(CHECK_KEY, 'pending');
+  const s = await localStatus(C, timeoutMs);
+  store.setItem(CHECK_KEY, 'ok');
+  // a pack stuck downloading is no use now; the browser's service works meanwhile
+  return s === 'downloading' ? 'none' : s;
+}
+
+let cached: Promise<Availability | 'none'> | null = null;
+
+/**
+ * The device's on-device speech status, asked once per page load. The picker asks as soon as
+ * Exam mode is chosen, so a browser that can't cope fails there and not in the middle of a run.
+ */
+export function speechLocal(): Promise<Availability | 'none'> {
+  const C = recognizerClass();
+  if (!C) return Promise.resolve('none');
+  cached ??= guardedLocalStatus(C, localStorage);
+  return cached;
 }
 
 /**
@@ -115,7 +151,7 @@ export const SPEECH_WORDS = [
   'litres per minute',
 ];
 
-/** Makes a push-to-talk recognizer. Word hints are added where the browser takes them. */
+/** Makes a recognizer that keeps listening while the mic is on. Word hints are added where the browser takes them. */
 export function makeRecognizer(C: RecognizerClass, local: boolean, w: object = globalThis): Recognizer {
   const r = new C();
   r.lang = LANG;
@@ -134,6 +170,24 @@ export function makeRecognizer(C: RecognizerClass, local: boolean, w: object = g
   return r;
 }
 
+/**
+ * With the mic left on, each finished phrase is one line. Results from `from` on: the phrases the
+ * browser has finished, what it's still hearing, and where the next call should start.
+ */
+export function splitHeard(results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>, from: number): { lines: string[]; interim: string; next: number } {
+  const lines: string[] = [];
+  let next = from;
+  let interim = '';
+  for (let i = from; i < results.length; i++) {
+    const t = (results[i][0]?.transcript ?? '').replace(/\s+/g, ' ').trim();
+    if (results[i].isFinal && next === i) {
+      if (t) lines.push(t);
+      next = i + 1;
+    } else interim += ` ${t}`;
+  }
+  return { lines, interim: interim.replace(/\s+/g, ' ').trim(), next };
+}
+
 /** Everything heard so far, in order. */
 export function transcriptOf(results: ArrayLike<ArrayLike<{ transcript: string }>>): string {
   let s = '';
@@ -145,7 +199,7 @@ export function transcriptOf(results: ArrayLike<ArrayLike<{ transcript: string }
 export function errorMessage(code: string): string | null {
   switch (code) {
     case 'no-speech':
-      return "Didn't catch that. Hold the mic while you speak.";
+      return null;
     case 'aborted':
       return null;
     case 'audio-capture':

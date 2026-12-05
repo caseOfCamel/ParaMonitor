@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { intentLabel } from './exam/labels';
 import type { Value } from './exam/normalize';
-import { usePushToTalk } from './usePushToTalk';
+import { useMic } from './useMic';
 
 /** How long a spoken line waits in the box before it's sent. */
 const SPEAK_DELAY_MS = 1200;
@@ -24,7 +24,6 @@ export function ExamCommand({ onLine, pending, onChoose }: { onLine: (text: stri
   // a spoken line shows in the box for a moment before it acts, so a wrong word can be fixed
   const [sending, setSending] = useState(false);
   const timer = useRef<number | null>(null);
-  const spaceHeld = useRef(false);
   useEffect(() => {
     input.current?.focus();
     return () => {
@@ -37,17 +36,16 @@ export function ExamCommand({ onLine, pending, onChoose }: { onLine: (text: stri
     if (!t) return;
     onLine(t);
     setText('');
-    input.current?.focus();
   };
-  const hold = () => {
+  const stopTimer = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     setSending(false);
   };
-  const mic = usePushToTalk((heard, done) => {
+  const mic = useMic((heard, done) => {
     setText(heard);
     if (!done) return;
-    hold();
+    stopTimer();
     setSending(true);
     timer.current = window.setTimeout(() => {
       timer.current = null;
@@ -55,6 +53,12 @@ export function ExamCommand({ onLine, pending, onChoose }: { onLine: (text: stri
       send(heard);
     }, SPEAK_DELAY_MS);
   });
+  /** The student is typing or fixing a line: hold it, and stop listening until they send. */
+  const edit = () => {
+    stopTimer();
+    mic.pause();
+  };
+  const listening = mic.state === 'on' || mic.state === 'paused';
 
   return (
     <div className="ex-cmd">
@@ -62,33 +66,20 @@ export function ExamCommand({ onLine, pending, onChoose }: { onLine: (text: stri
         className="ex-form"
         onSubmit={(e) => {
           e.preventDefault();
-          hold();
+          stopTimer();
           send(text);
+          mic.resume();
         }}
       >
         <input
           ref={input}
           value={text}
           onChange={(e) => {
-            hold();
+            edit();
             setText(e.target.value);
           }}
-          onPointerDown={hold}
-          onKeyDown={(e) => {
-            // Space in an empty box is push to talk
-            if (mic.supported && e.key === ' ' && !text && !e.repeat) {
-              e.preventDefault();
-              spaceHeld.current = true;
-              mic.press();
-            }
-          }}
-          onKeyUp={(e) => {
-            if (e.key === ' ' && spaceHeld.current) {
-              spaceHeld.current = false;
-              mic.release();
-            }
-          }}
-          placeholder={mic.state === 'listening' ? 'Listening…' : 'What do you do or say?'}
+          onPointerDown={() => (sending || mic.state === 'on') && edit()}
+          placeholder={mic.state === 'on' ? 'Listening… just talk' : mic.state === 'paused' ? 'Mic paused while you type. Send to carry on.' : 'What do you do or say?'}
           aria-label="What do you do or say?"
           autoComplete="off"
           autoCapitalize="off"
@@ -98,30 +89,13 @@ export function ExamCommand({ onLine, pending, onChoose }: { onLine: (text: stri
         {mic.supported && (
           <button
             type="button"
-            className={`ex-mic ${mic.state === 'listening' ? 'on' : ''}`}
-            aria-label="Hold to talk"
-            title="Hold to talk"
-            aria-pressed={mic.state === 'listening'}
-            disabled={mic.state === 'installing'}
-            onPointerDown={(e) => {
-              e.preventDefault();
-              e.currentTarget.setPointerCapture?.(e.pointerId);
-              hold();
-              mic.press();
-            }}
-            onPointerUp={mic.release}
-            onPointerCancel={mic.release}
-            onKeyDown={(e) => {
-              if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
-                e.preventDefault();
-                mic.press();
-              }
-            }}
-            onKeyUp={(e) => {
-              if (e.key === ' ' || e.key === 'Enter') mic.release();
-            }}
+            className={`ex-mic ${listening ? 'on' : ''}`}
+            aria-pressed={listening}
+            title={listening ? 'Turn the mic off' : 'Turn the mic on'}
+            disabled={mic.state === 'installing' || mic.state === 'notice'}
+            onClick={mic.toggle}
           >
-            {mic.state === 'listening' ? '● Listening' : mic.state === 'installing' ? 'Setting up…' : '🎤 Hold'}
+            {mic.state === 'on' ? '● Mic on' : mic.state === 'paused' ? '❚❚ Mic paused' : mic.state === 'installing' ? 'Setting up…' : '🎤 Mic off'}
           </button>
         )}
         <button type="submit" className="primary" disabled={!text.trim()}>
@@ -135,7 +109,7 @@ export function ExamCommand({ onLine, pending, onChoose }: { onLine: (text: stri
             type="button"
             className="small ghost"
             onClick={() => {
-              hold();
+              stopTimer();
               send(text);
             }}
           >
