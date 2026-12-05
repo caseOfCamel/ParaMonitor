@@ -1458,6 +1458,14 @@ details summary {
   margin: 10px 0 14px;
   font-size: 22px;
 }
+.wn-note {
+  margin: -4px 0 14px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  background: rgba(63, 174, 90, 0.1);
+  border-radius: 6px;
+  line-height: 1.4;
+}
 .wn-pop ul {
   list-style: none;
   margin: 0 0 18px;

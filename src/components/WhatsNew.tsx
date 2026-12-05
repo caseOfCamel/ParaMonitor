@@ -39,6 +39,9 @@ export function WhatsNew({ actions = false }: { actions?: boolean }) {
         </button>
         <div className="wn-badge">NEW</div>
         <h2 id="wn-title">What’s new in PAR2Monitor</h2>
+        <p className="wn-note">
+          <b>{NEWS.note}</b>
+        </p>
         <ul>
           {NEWS.items.map((it) => (
             <li key={it.title}>

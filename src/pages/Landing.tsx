@@ -74,7 +74,7 @@ export function Landing({ backend }: { backend: SyncBackend }) {
           </form>
           <div className="landing-box">
             <h2>Solo practice</h2>
-            <p>Practise your course cases on your own, with a debrief at the end. Needs school sign-in.</p>
+            <p>Practice your course cases on your own, with a debrief at the end. Needs school sign-in.</p>
             <button className="primary big" onClick={() => navigate('/solo')}>
               Solo practice
             </button>

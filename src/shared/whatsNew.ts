@@ -16,13 +16,15 @@ export interface NewsItem {
   action: { label: string; path: string };
 }
 
-export const NEWS: { major: number; items: NewsItem[] } = {
+export const NEWS: { major: number; note: string; items: NewsItem[] } = {
   major: 2,
+  /** Shown in bold under the title. */
+  note: 'Hosting and joining a room work the same as always, with no sign-in needed.',
   items: [
     {
       icon: '🎓',
       title: 'School sign-in for Lab Scenarios',
-      text: 'Sign in once with your school email to open your course’s lab scenarios and practise cases on your own. Hosting and joining a room need no sign-in.',
+      text: 'Sign in once with your school email to open your course’s lab scenarios and practice cases on your own.',
       action: { label: 'Sign in', path: '/signin' },
     },
     {
