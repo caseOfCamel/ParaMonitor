@@ -658,7 +658,6 @@ export function HostPanel({ backend, code }: Props) {
       stateLabel={caseFile && loaded ? caseState(caseFile, loaded.applied ?? loaded.stateId).label : null}
       onLoad={loadCase}
       onUnload={() => setLoaded(null)}
-      openLocked={phone}
     />
   );
   const caseSheet = caseFile && loaded && (

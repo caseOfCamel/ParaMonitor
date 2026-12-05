@@ -11,8 +11,6 @@ interface Props {
   stateLabel: string | null;
   onLoad: (file: CaseFile) => void;
   onUnload: () => void;
-  /** Start the signed-out card open (the phone's Case tab, where it's the main thing). */
-  openLocked?: boolean;
 }
 
 /**
@@ -20,11 +18,11 @@ interface Props {
  * stays open; the card opens by itself once sign-in finishes in any tab. Unlocked: the cases by category with a search box; once one is loaded the card
  * shrinks to one line.
  */
-export function LabScenarios({ course, loaded, stateLabel, onLoad, onUnload, openLocked = false }: Props) {
+export function LabScenarios({ course, loaded, stateLabel, onLoad, onUnload }: Props) {
   const [browsing, setBrowsing] = useState(false);
   const [q, setQ] = useState('');
 
-  if (course.status !== 'ready') return <LockedCard course={course} open={openLocked} />;
+  if (course.status !== 'ready') return <LockedCard course={course} />;
 
   const cases = course.course.cases;
   if (loaded && !browsing)
@@ -103,10 +101,10 @@ export function LabScenarios({ course, loaded, stateLabel, onLoad, onUnload, ope
   );
 }
 
-function LockedCard({ course, open }: { course: Exclude<Course, { status: 'ready' }>; open: boolean }) {
+function LockedCard({ course }: { course: Exclude<Course, { status: 'ready' }> }) {
   const busy = course.status === 'loading';
   return (
-    <Collapsible title="Lab Scenarios" defaultOpen={open || course.status === 'error'} summary={<span className="muted">{busy ? 'Opening…' : 'Needs school sign-in'}</span>}>
+    <Collapsible title="Lab Scenarios" defaultOpen summary={<span className="muted">{busy ? 'Opening…' : 'Needs school sign-in'}</span>}>
       <div className="lab-unlock">
         {course.status === 'error' ? (
           <p className="pending-note">{course.message}</p>
