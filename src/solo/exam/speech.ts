@@ -149,6 +149,13 @@ export const SPEECH_WORDS = [
   'micrograms',
   'cmH2O',
   'litres per minute',
+  'shock assessment',
+  'cap refill',
+  'rapid body survey',
+  'life threats',
+  'Yankauer',
+  'non-rebreather',
+  'diaphoretic',
 ];
 
 /** Makes a recognizer that keeps listening while the mic is on. Word hints are added where the browser takes them. */

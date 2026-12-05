@@ -107,6 +107,8 @@ export function useMic(onHeard: (text: string, done: boolean) => void) {
 
   return {
     supported: !!C && !declined,
+    /** Whether this browser has speech recognition at all (Firefox doesn't). */
+    available: !!C,
     state,
     message,
     toggle: () => (state === 'on' || state === 'paused' ? turnOff() : state === 'off' ? turnOn() : undefined),
