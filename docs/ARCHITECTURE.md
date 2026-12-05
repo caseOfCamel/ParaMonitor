@@ -285,16 +285,24 @@ checked. "Right drug" offers the whole drug box (every solo drug formulation, lo
 included). `exam/typedRecall.ts` types each model run's checks into the form for the tests; the
 private replay does this for all 19 cases.
 
-**Exam mode mic** (`src/solo/exam/speech.ts`, `src/solo/usePushToTalk.ts`): push to talk with the
-browser's Web Speech API. Hold the mic button, or Space in the empty command box; letting go
-stops listening. The words show in the box while listening and wait there 1.2 s before they're
-sent through the same matcher as a typed line; tapping or typing in the box holds them for
-editing. Where `SpeechRecognition.available({processLocally: true})` says English works on the
-device, the first press installs the pack and later presses transcribe locally. Elsewhere a
-one-time notice (accepted per device, `paramonitor:solo:micNotice`) says the browser's maker
-transcribes the words; "Type instead" hides the mic. Browsers without the API get no mic. Word
-hints (`SPEECH_WORDS`, catalog terms only) are passed as `SpeechRecognitionPhrase`s where
-supported.
+**Exam mode mic** (`src/solo/exam/speech.ts`, `src/solo/useMic.ts`): an on/off mic using the
+browser's Web Speech API. While on it keeps listening (restarting after the browser's silence
+timeout); each finished phrase (`splitHeard`) shows in the box and waits 1.2 s before it's sent
+through the same matcher as a typed line. Tapping or typing in the box pauses the mic and holds
+the line for editing; sending resumes it. On-device speech: the picker asks
+`SpeechRecognition.available({processLocally: true})` once per page load when Exam is chosen,
+behind a localStorage marker (`paramonitor:solo:speechCheck`), because Chromium builds without
+Chrome's speech service (Electron, Playwright's browser) crash the page on that call and Brave
+reports "downloading" forever; a marker left "pending" means the last check crashed, so on-device
+is never tried there again. If English is downloadable, turning the mic on installs it once.
+Otherwise a one-time notice (`paramonitor:solo:micNotice`) says the browser's maker transcribes the
+words; "Type instead" hides the mic. Browsers without the API get no mic. Word hints
+(`SPEECH_WORDS`, catalog terms only) are passed as `SpeechRecognitionPhrase`s where supported.
+
+**Copy for instructor** (Exam debrief, `instructorCopy` in `exam/fixes.ts`): copies the Not
+understood lines (time, the student's words, why, and what they said they meant), plus the case
+number and app version, as tab-separated text. No other case content. Falls back to a selectable
+text box when the clipboard is blocked.
 
 ## 7. Lab scenarios on the instructor panel
 

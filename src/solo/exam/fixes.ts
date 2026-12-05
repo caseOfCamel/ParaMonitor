@@ -5,7 +5,9 @@
  * debrief scores, and every changed line is tagged.
  */
 import type { ActionId, AssessmentId, QuestionId } from '../../cases/catalog';
+import { fmtSec } from '../../cases/runView';
 import type { Debrief, DirectiveAttempt, RunEvent } from '../../cases/types';
+import { intentLabel } from './labels';
 
 export interface Fix {
   removed?: boolean;
@@ -112,3 +114,21 @@ export function changedTargets(before: Debrief, after: Debrief): Record<string, 
 }
 
 export const hasFixes = (fixes: Fixes) => Object.values(fixes).some((f) => f.removed || f.meant);
+
+const WHY: Record<string, string> = { none: 'not understood', dismissed: 'picked Neither', negated: '"don\'t" line', close: 'did you mean, unanswered' };
+
+/**
+ * "Copy for instructor": the lines that weren't understood, with what the student said they
+ * meant, so the phrase bank can grow. Only the student's own words, the case number and the app
+ * version: no other case content.
+ */
+export function instructorCopy(caseId: string, appVersion: string, events: RunEvent[], fixes: Fixes): string {
+  const rows = unplaced(events, fixes).flatMap((i) => {
+    const e = events[i];
+    if (!isSaid(e)) return [];
+    const f = fixes[i];
+    const why = f?.removed ? `matched to ${intentLabel(e.intents[0])}, not what I meant` : WHY[e.outcome] ?? e.outcome;
+    return [`${fmtSec(e.t)}\t"${e.text.replace(/\s+/g, ' ')}"\t${why}\t${f?.meant ? `I meant: ${intentLabel(f.meant)}` : '(not picked)'}`];
+  });
+  return [`PAR2Monitor ${appVersion} · case ${caseId} · Exam mode lines not understood`, ...rows].join('\n');
+}
