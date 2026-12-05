@@ -230,6 +230,20 @@ input[type='range'] {
   margin: 0;
   padding-left: 18px;
 }
+.signin-junk {
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--text);
+  background: #3a2a10;
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+.signin-junk b {
+  color: var(--warn);
+}
 div.signin-tips {
   padding: 10px 12px;
   border: 1px solid var(--line);

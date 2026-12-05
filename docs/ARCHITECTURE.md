@@ -220,7 +220,7 @@ to a school email. Host and Join never need it.
 - `signinFlow.ts`: what the browser remembers between sending and opening the link (email,
   where to go back to, when it was sent; `paramonitor:signin:pending`), the 60 s resend wait
   and plain-English errors.
-- `src/pages/SignIn.tsx`: `#/signin[/solo|/host]` (send the link, "check Junk", resend, or the
+- `src/pages/SignIn.tsx`: `#/signin[/solo|/host]` (send the link, "it will be in your Junk folder", resend, or the
   signed-in view) and the finish page. The email link opens the real path `/signin/finish`
   (Firebase adds its code to the link's query, so it can't be a # address); the page does
   nothing until **Finish signing in** is pressed, so an email scanner can't use the link up.
