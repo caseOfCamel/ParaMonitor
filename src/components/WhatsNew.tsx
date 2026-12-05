@@ -3,7 +3,7 @@ import { hasNews, markNewsSeen, NEWS, OPEN_NEWS_EVENT } from '../shared/whatsNew
 import { navigate } from '../nav';
 
 /**
- * "What's new" popup: opens by itself once per release for people who used the app before
+ * "What's new" popup: opens by itself once per major version (v2, v3…) for people who used the app before
  * (centred on desktop, a bottom sheet on phones). It counts as seen as soon as it shows, so a
  * reload doesn't bring it back. The version label reopens it (see VersionTag `news`).
  * `actions` adds a "Try it" link per item (main menu only: the host screen keeps you in the room).
@@ -67,7 +67,7 @@ export function WhatsNew({ actions = false }: { actions?: boolean }) {
         <button type="button" className="primary big wn-got" autoFocus onClick={close}>
           Got it
         </button>
-        <p className="wn-foot">Shown once per update. Tap the version number to see it again.</p>
+        <p className="wn-foot">Tap the version number any time to see this again.</p>
       </div>
     </div>
   );
