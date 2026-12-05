@@ -45,6 +45,8 @@ export const ACTIONS = {
   npa: 'NPA inserted',
   pocket_mask: 'Pocket mask ventilation',
   bvm: 'BVM ventilation',
+  /** Oxygen set up, device and flow not stated. Counts for any oxygen target (nasal cannula or NRB). */
+  o2: 'Oxygen applied',
   o2_nc: 'O2 by nasal cannula',
   o2_nrb: 'O2 by non-rebreather',
   o2_stop: 'O2 stopped',
@@ -100,6 +102,14 @@ export type AssessmentId = keyof typeof ASSESSMENTS;
  */
 export const ASSESS_ALSO: Partial<Record<AssessmentId, AssessmentId[]>> = {
   shock: ['skin'],
+};
+
+/**
+ * Actions that also count as others: plain "oxygen" (no device named) meets any target or rule
+ * that wants oxygen by nasal cannula or non-rebreather. Flow rate isn't scored for now.
+ */
+export const ACTION_ALSO: Partial<Record<ActionId, ActionId[]>> = {
+  o2: ['o2_nrb', 'o2_nc'],
 };
 
 /** Questions the student can ask the patient or bystanders. Each reveals the case's answer. */

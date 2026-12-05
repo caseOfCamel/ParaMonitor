@@ -331,7 +331,8 @@ export function mergeChips<T extends { concept: string }>(list: T[], add: T[]): 
 // ---------- the whole form ----------
 
 export interface RecallForm {
-  indication: string | null;
+  /** Recognised indications, in the order typed. */
+  indications: string[];
   conditions: ConditionChip[];
   contras: ContraChip[];
   give: boolean | null;
@@ -341,14 +342,14 @@ export interface RecallForm {
   dose: string;
   unit: DirectiveForm['unit'];
   /** Typed answers the app couldn't place: kept as written, never refused. */
-  words: { indication: string; conditions: string[]; contras: string[] };
+  words: { indication: string[]; conditions: string[]; contras: string[] };
 }
 
 export function emptyRecall(item: ItemId): RecallForm {
   const it = ITEMS[item];
   const single = it.type === 'procedure' && it.formulations.length === 1 ? it.formulations[0] : null;
   return {
-    indication: null,
+    indications: [],
     conditions: [],
     contras: [],
     give: null,
@@ -357,7 +358,7 @@ export function emptyRecall(item: ItemId): RecallForm {
     route: single && single.routes.length === 1 ? single.routes[0] : '',
     dose: '',
     unit: unitsFor(item)[0] ?? 'mg',
-    words: { indication: '', conditions: [], contras: [] },
+    words: { indication: [], conditions: [], contras: [] },
   };
 }
 
@@ -375,7 +376,7 @@ export function drugBox(item: ItemId): { id: string; label: string }[] {
 /** What still blocks submitting: the indication, the decision, and for a give the drug, route and dose. */
 export function recallMissing(item: ItemId, f: RecallForm): string[] {
   const out: string[] = [];
-  if (f.indication == null && !f.words.indication) out.push('indication');
+  if (!f.indications.length && !f.words.indication.length) out.push('indication');
   if (f.give == null) out.push('decision');
   if (f.give) {
     if (!f.formulation) out.push(ITEMS[item].type === 'drug' ? 'drug' : 'equipment');
@@ -387,6 +388,20 @@ export function recallMissing(item: ItemId, f: RecallForm): string[] {
 
 /** Chips still waiting for Met / Not met or Present / Ruled out. */
 export const recallUnset = (f: RecallForm) => f.conditions.filter((c) => c.met == null).length + f.contras.filter((c) => c.present == null).length;
+
+/**
+ * The one indication the checker scores, from all the student listed: the directive's own if it's
+ * there, else the first real one, else "not indicated". Words the app couldn't place aren't "not
+ * indicated": they're 'unplaced' and checked in the debrief.
+ */
+export function scoredIndication(item: ItemId, f: Pick<RecallForm, 'indications' | 'words'>): string {
+  const own = ITEMS[item].indication.id;
+  if (f.indications.includes(own)) return own;
+  const real = f.indications.find((k) => k !== 'none');
+  if (real) return real;
+  if (f.words.indication.length) return 'unplaced';
+  return 'none';
+}
 
 /**
  * The attempt the checker scores. A condition or contraindication the student didn't mention is
@@ -410,14 +425,14 @@ export function recallToAttempt(item: ItemId, f: RecallForm): DirectiveAttempt {
   const give = !!f.give;
   const dose = Number(f.dose);
   const words = {
-    ...(f.indication == null && f.words.indication ? { indication: f.words.indication } : {}),
+    ...(f.words.indication.length ? { indication: f.words.indication } : {}),
     ...(f.words.conditions.length ? { conditions: f.words.conditions } : {}),
     ...(f.words.contras.length ? { contraindications: f.words.contras } : {}),
   };
   return {
     item,
-    // words the app couldn't place aren't "not indicated": they're checked in the debrief
-    indication: f.indication ?? (f.words.indication ? 'unplaced' : 'none'),
+    indication: scoredIndication(item, f),
+    ...(f.indications.length > 1 ? { indications: f.indications } : {}),
     ...(Object.keys(words).length ? { words } : {}),
     conditions,
     contraindications,

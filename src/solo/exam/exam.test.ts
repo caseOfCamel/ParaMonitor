@@ -144,3 +144,17 @@ describe('solo tips phrase list', () => {
         }
   });
 });
+
+describe('v2.2 fixes (Charles, 5 Dec)', () => {
+  const sure = (line: string) => matchLine(line).map((m) => (m.outcome === 'sure' ? m.intents[0] : m.outcome));
+  it('takes "rapid body" and other short forms as the rapid body survey', () => {
+    for (const l of ['rapid body', 'rapid primary', 'body survey', 'life threat']) expect(sure(l), l).toEqual(['assess:life_threats']);
+    expect(sure('rapid transport')).toEqual(['do:transport']);
+  });
+  it('plain "O2" is oxygen applied, with no device assumed', () => {
+    for (const l of ['O2', 'oxygen', 'give O2', 'put her on oxygen', 'apply oxygen at 15 litres']) expect(sure(l), l).toEqual(['do:o2']);
+    expect(sure('NRB at 15')).toEqual(['do:o2_nrb']);
+    expect(sure('apply O2 by non rebreather')).toEqual(['do:o2_nrb']);
+    expect(sure('apply O2 by nasal cannula')).toEqual(['do:o2_nc']);
+  });
+});

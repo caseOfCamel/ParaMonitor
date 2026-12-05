@@ -72,6 +72,18 @@ tabs of the same browser only. That is handy for trying it out and for developme
 
 Every screen shows a small **v2.N** label (main menu, instructor panel, learner bar, and the monitor's power-on self-test). v2.0 is the code as of pull request #34; every pull request merged after it adds 1 to **N** (v2.1, v2.2, …), so nobody bumps it by hand. The build reads it from git, so after `git pull` on main and `npm run deploy` the live site shows the newest number. A trailing **+** (e.g. `v2.1+`) means the build includes commits that aren't a merged PR yet. Always squash-merge through GitHub so the commit subject ends in `(#N)`. The base is set in `src/shared/appVersion.ts` (`VERSION_BASE`).
 
+### Misunderstanding reports
+
+In an Exam mode debrief, **Report misunderstanding** saves the lines the app didn't understand (and what the student meant), with the case number, app version and the student's school email, to `reports/` in the database. Students can send one every 20 seconds and can't read them back.
+
+Only emails on the database's `admins` list can read them, at `/reports` (or the **Reports** button on the main menu once signed in). The list is set from the Firebase CLI and never kept in the repo. The key is the email in lower case with every `.` changed to `,`:
+
+```
+firebase database:set "/admins/you@example,com" true
+```
+
+Then sign in at `/reports` with that email (any email works there, not just a school one).
+
 ## Using it in class
 
 1. Instructor opens the site and clicks **Host a session**. A room code and a QR code appear at

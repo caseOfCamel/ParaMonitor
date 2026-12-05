@@ -1,4 +1,9 @@
-import type { SchoolAuth, SchoolUser, Unsubscribe } from './schoolAuth';
+import type { MisReport, SchoolAuth, SchoolUser, StoredReport, Unsubscribe } from './schoolAuth';
+import { toStoredReports } from './reports';
+
+const REPORTS_KEY = 'paramonitor:demo:reports';
+/** Local demo: set to "1" to see the Reports page. */
+const READER_KEY = 'paramonitor:demo:reportsReader';
 import { normalizeEmail, schoolForEmail } from './schools';
 
 const USER_KEY = 'paramonitor:demo:schoolUser';
@@ -77,5 +82,35 @@ export class LocalSchoolAuth implements SchoolAuth {
   async readCases(schoolKey: string): Promise<unknown> {
     const raw = localStorage.getItem(`paramonitor:school:${schoolKey}`);
     return raw ? (JSON.parse(raw) as unknown) : null;
+  }
+
+  private reports(): Record<string, unknown> {
+    try {
+      return (JSON.parse(localStorage.getItem(REPORTS_KEY) ?? '{}') as Record<string, unknown>) ?? {};
+    } catch {
+      return {};
+    }
+  }
+
+  async sendReport(report: MisReport): Promise<void> {
+    const user = this.read();
+    if (!user) throw new Error('Sign in with your school email first.');
+    const all = this.reports();
+    all[`r${Date.now()}`] = { ...report, email: user.email, at: Date.now() };
+    localStorage.setItem(REPORTS_KEY, JSON.stringify(all));
+  }
+
+  async isReportsReader(): Promise<boolean> {
+    return !!this.read() && localStorage.getItem(READER_KEY) === '1';
+  }
+
+  async readReports(): Promise<StoredReport[]> {
+    return toStoredReports(this.reports());
+  }
+
+  async deleteReport(id: string): Promise<void> {
+    const all = this.reports();
+    delete all[id];
+    localStorage.setItem(REPORTS_KEY, JSON.stringify(all));
   }
 }

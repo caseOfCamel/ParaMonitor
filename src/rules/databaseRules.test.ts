@@ -135,4 +135,63 @@ describe.skipIf(!host)('database rules (emulator)', () => {
       expect(await call('DELETE', 'rooms/ABCD', anon)).toBe(200);
     });
   });
+  describe('misunderstanding reports', () => {
+    const TS = { '.sv': 'timestamp' };
+    const reader: User = { uid: 'rdr', email: 'Reader.One@gmail.com', email_verified: true, provider: 'emailLink' };
+    const report = (u: User, extra: Record<string, unknown> = {}) => ({
+      caseId: '1.2.2',
+      version: 'v2.2',
+      at: TS,
+      uid: u.uid,
+      email: u.email!.toLowerCase(),
+      lines: [{ t: 3, said: 'blorp', why: 'not understood', meant: 'Ask: Medications' }],
+      ...extra,
+    });
+    // the app sends the report and the sender's last-report time in one update
+    const send = (u: User, id: string, r: unknown) => write('', u, { [`reports/${id}`]: r, [`reportLimits/${u.uid}`]: TS }, 'PATCH');
+    const stu2: User = { uid: 'stu2', email: 'two@fanshaweonline.ca', email_verified: true };
+    const stu3: User = { uid: 'stu3', email: 'three@fanshaweonline.ca', email_verified: true };
+
+    beforeAll(async () => {
+      await call('PUT', 'admins/reader,one@gmail,com', 'owner', true);
+    });
+
+    it('a signed-in student sends a report under their own email', async () => {
+      expect(await send(student, 'r1', report(student))).toBe(true);
+    });
+    it('a second report within 20 seconds is refused', async () => {
+      expect(await send(student, 'r2', report(student))).toBe(false);
+    });
+    it('a report must carry the sender’s own uid and email and the server time', async () => {
+      expect(await send(stu2, 'x1', report(stu2, { email: 'someone@else.ca' }))).toBe(false);
+      expect(await send(stu2, 'x2', report(stu2, { uid: 'stu1' }))).toBe(false);
+      expect(await send(stu2, 'x3', report(stu2, { at: 5 }))).toBe(false);
+      expect(await send(stu2, 'x4', report(stu2, { extra: 'x' }))).toBe(false);
+      expect(await send(stu2, 'x5', report(stu2, { lines: [{ t: 1, said: 'x'.repeat(301), why: 'a', meant: 'b' }] }))).toBe(false);
+    });
+    it('a report without the rate-limit stamp is refused', async () => {
+      expect(await write('reports/x6', stu3, report(stu3))).toBe(false);
+    });
+    it('anonymous devices and unverified emails cannot send', async () => {
+      expect(await send(anon, 'x7', { ...report(student), uid: anon.uid })).toBe(false);
+      expect(await send({ ...stu3, email_verified: false }, 'x8', report(stu3))).toBe(false);
+    });
+    it('students cannot read reports or the admins list; nobody can add an admin', async () => {
+      expect(await read('reports', student)).toBe(false);
+      expect(await read('reports/r1', student)).toBe(false);
+      expect(await read('admins', student)).toBe(false);
+      expect(await write('admins/student@fanshaweonline,ca', student, true)).toBe(false);
+    });
+    it('the reader sees only their own admin entry and can read and delete reports', async () => {
+      expect(await read('admins/reader,one@gmail,com', reader)).toBe(true);
+      expect(await read('admins/student@fanshaweonline,ca', reader)).toBe(false);
+      expect(await read('reports', reader)).toBe(true);
+      expect(await call('DELETE', 'reports/r1', student)).not.toBe(200);
+      expect(await call('DELETE', 'reports/r1', reader)).toBe(200);
+    });
+    it('a sent report cannot be changed', async () => {
+      expect(await send(stu3, 'r3', report(stu3))).toBe(true);
+      expect(await write('reports/r3/caseId', stu3, '9.9.9')).toBe(false);
+    });
+  });
 });

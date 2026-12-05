@@ -23,6 +23,6 @@ export function getSchoolAuth(): Promise<SchoolAuth> {
   return instance;
 }
 
-export type { SchoolAuth, SchoolUser } from './schoolAuth';
+export type { SchoolAuth, SchoolUser, MisReport, StoredReport } from './schoolAuth';
 export * from './schools';
 export * from './signinFlow';

@@ -7,6 +7,7 @@ import { HostPage } from './pages/HostPage';
 import { UserPage } from './pages/UserPage';
 import { SoloPage } from './solo/SoloPage';
 import { FinishSignIn, SignInPage } from './pages/SignIn';
+import { ReportsPage } from './pages/ReportsPage';
 
 export function App() {
   const [route, setRoute] = useState<Route>(() => parseLocation(location.pathname, location.hash));
@@ -35,6 +36,7 @@ export function App() {
       />
     );
   if (route.page === 'signin') return <SignInPage from={route.from} />;
+  if (route.page === 'reports') return <ReportsPage />;
 
   if (error) return <div className="center-msg">Could not connect: {error}</div>;
   if (!backend) return <div className="center-msg">Connecting…</div>;

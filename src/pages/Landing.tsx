@@ -102,6 +102,15 @@ export function Landing({ backend }: { backend: SyncBackend }) {
 function SchoolSignIn() {
   const { auth, user } = useSchoolUser();
   const [busy, setBusy] = useState(false);
+  const [reader, setReader] = useState(false);
+  useEffect(() => {
+    if (!auth || !user) return setReader(false);
+    let alive = true;
+    void auth.isReportsReader().then((ok) => alive && setReader(ok));
+    return () => {
+      alive = false;
+    };
+  }, [auth, user]);
   if (!auth || user === undefined) return <div className="school-strip muted">Checking school sign-in…</div>;
   if (!user)
     return (
@@ -128,9 +137,12 @@ function SchoolSignIn() {
         <b>Signed in as {user.email}</b>
         {user.school && <span>{user.school.name}</span>}
       </div>
-      <button className="ghost" disabled={busy} onClick={() => void signOut()}>
-        Sign out
-      </button>
+      <span className="school-strip-buttons">
+        {reader && <button onClick={() => navigate('/reports')}>Reports</button>}
+        <button className="ghost" disabled={busy} onClick={() => void signOut()}>
+          Sign out
+        </button>
+      </span>
     </div>
   );
 }
