@@ -72,7 +72,7 @@ describe('Exam mode Directive check: reading typed answers', () => {
   it('"no allergies" rules out every allergy, and a specific answer wins', () => {
     const f = emptyRecall('dexamethasone');
     f.contras = [...readContras('nkda').chips, { concept: 'allergy_steroids', text: 'steroid allergy', present: true }];
-    f.indication = 'bronchoconstriction';
+    f.indications = ['bronchoconstriction'];
     f.give = false;
     expect(recallToAttempt('dexamethasone', f).contraindications).toEqual([{ fact: 'allergy_steroids', present: true }]);
     const g = emptyRecall('salbutamol');
@@ -82,7 +82,7 @@ describe('Exam mode Directive check: reading typed answers', () => {
 
   it('leaves out what wasn’t mentioned, so it shows as not checked', () => {
     const f = emptyRecall('cpap');
-    f.indication = 'cpap';
+    f.indications = ['cpap'];
     f.conditions = readConditions('RR 32').chips.map((c) => ({ ...c, met: true }));
     f.give = false;
     const a = recallToAttempt('cpap', f);

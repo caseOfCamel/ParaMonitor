@@ -4,7 +4,7 @@ import { fictionalWheeze as file } from '../../cases/fixtures/fictionalWheeze';
 import type { RunEvent } from '../../cases/types';
 import { buildCsv, buildReport } from '../report';
 import { describeRunEvent } from '../timeline';
-import { applyFixes, changedTargets, fixLog, instructorCopy, linkedEvent, unplaced } from './fixes';
+import { applyFixes, changedTargets, fixLog, misReport, linkedEvent, unplaced } from './fixes';
 
 const said = (t: number, text: string, outcome: Extract<RunEvent, { kind: 'said' }>['outcome'], intents: string[] = []): RunEvent => ({ t, kind: 'said', text, outcome, intents });
 
@@ -77,7 +77,7 @@ describe('Exam mode debrief fixes', () => {
 });
 
 describe('Copy for instructor', () => {
-  it('copies only the student’s unplaced lines, what they meant, the case number and version', () => {
+  it('reports only the student’s unplaced lines, what they meant, the case number and version', () => {
     const ev: RunEvent[] = [
       said(3, 'blorp the medlist', 'none'),
       said(5, 'check pupils', 'sure', ['assess:pupils']),
@@ -86,14 +86,18 @@ describe('Copy for instructor', () => {
       said(12, 'scene safe', 'sure', ['assess:scene']),
       { t: 12, kind: 'assess', id: 'scene' },
     ];
-    const text = instructorCopy('9.9.1', 'v1.33', ev, { 0: { meant: 'ask:medications' }, 1: { removed: true } });
-    expect(text.split('\n')).toEqual([
-      'PAR2Monitor v1.33 · case 9.9.1 · Exam mode lines not understood',
-      '0:03\t"blorp the medlist"\tnot understood\tI meant: Ask: Medications',
-      '0:05\t"check pupils"\tmatched to Check: Pupils, not what I meant\t(not picked)',
-      '0:09\t"don\'t give nitro"\t"don\'t" line\t(not picked)',
-    ]);
+    const r = misReport('9.9.1', 'v1.33', ev, { 0: { meant: 'ask:medications' }, 1: { removed: true } });
+    expect(r).toEqual({
+      caseId: '9.9.1',
+      version: 'v1.33',
+      lines: [
+        { t: 3, said: 'blorp the medlist', why: 'not understood', meant: 'Ask: Medications' },
+        { t: 5, said: 'check pupils', why: 'matched to Check: Pupils, not what I meant', meant: '(not picked)' },
+        { t: 9, said: "don't give nitro", why: '"don\'t" line', meant: '(not picked)' },
+      ],
+    });
     // nothing from the case itself
+    const text = JSON.stringify(r);
     expect(text).not.toContain(file.title);
     expect(text).not.toContain(file.dispatch);
   });

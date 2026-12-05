@@ -8,11 +8,26 @@ import { SoloEngine } from './engine';
 
 describe('Directive check takes any answer (Exam mode)', () => {
   it('lets a check go through with an indication the app can’t place, kept as written', () => {
-    const f = { ...emptyRecall('salbutamol'), give: false, words: { indication: 'banana-shaped lungs', conditions: ['feels wobbly'], contras: [] } };
+    const f = { ...emptyRecall('salbutamol'), give: false, words: { indication: ['banana-shaped lungs'], conditions: ['feels wobbly'], contras: [] } };
     expect(recallMissing('salbutamol', f)).toEqual([]);
     const a = recallToAttempt('salbutamol', f);
     expect(a.indication).toBe('unplaced');
-    expect(a.words).toEqual({ indication: 'banana-shaped lungs', conditions: ['feels wobbly'] });
+    expect(a.words).toEqual({ indication: ['banana-shaped lungs'], conditions: ['feels wobbly'] });
+  });
+  it('takes more than one indication; the directive’s own is the one scored, the rest are kept', () => {
+    const f = { ...emptyRecall('salbutamol'), give: false, indications: ['decoy_anaphylaxis', 'bronchoconstriction'], words: { indication: ['tight airways'], conditions: [], contras: [] } };
+    const a = recallToAttempt('salbutamol', f);
+    expect(a.indication).toBe('bronchoconstriction');
+    expect(a.indications).toEqual(['decoy_anaphylaxis', 'bronchoconstriction']);
+    const you = compareRows(a)[0].you;
+    expect(you).toHaveLength(3);
+    expect(you[2]).toBe('“tight airways” (your words)');
+    // without the right one, the first real one is scored, not "not indicated"
+    expect(recallToAttempt('salbutamol', { ...f, indications: ['none', 'decoy_anaphylaxis'] }).indication).toBe('decoy_anaphylaxis');
+    expect(recallToAttempt('salbutamol', { ...f, indications: ['none'], words: { ...f.words, indication: [] } }).indication).toBe('none');
+  });
+  it('reads an older saved attempt with one indication in words', () => {
+    expect(compareRows({ item: 'salbutamol', indication: 'unplaced', words: { indication: 'old words' }, conditions: [], contraindications: [], give: false })[0].you).toEqual(['“old words” (your words)']);
   });
   it('still needs some answer for the indication', () => {
     expect(recallMissing('salbutamol', { ...emptyRecall('salbutamol'), give: false })).toEqual(['indication']);
@@ -23,7 +38,7 @@ describe('Directive check takes any answer (Exam mode)', () => {
 });
 
 describe('Compare with the directive', () => {
-  const attempt = recallToAttempt('salbutamol', { ...emptyRecall('salbutamol'), give: false, words: { indication: 'tight airways', conditions: [], contras: ['puffer allergy'] } });
+  const attempt = recallToAttempt('salbutamol', { ...emptyRecall('salbutamol'), give: false, words: { indication: ['tight airways'], conditions: [], contras: ['puffer allergy'] } });
   it('puts the student’s words beside the directive', () => {
     const rows = compareRows(attempt);
     expect(rows.map((r) => r.part)).toEqual(['indication', 'conditions', 'contraindications']);

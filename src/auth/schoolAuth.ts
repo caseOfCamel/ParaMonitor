@@ -2,6 +2,20 @@ import type { School } from './schools';
 
 export type Unsubscribe = () => void;
 
+/** "Report misunderstanding" from a solo debrief: the lines the app didn't get, and what was meant. */
+export interface MisReport {
+  caseId: string;
+  version: string;
+  lines: { t: number; said: string; why: string; meant: string }[];
+}
+
+/** A report as saved: who sent it (their school email) and when (server time, ms). */
+export interface StoredReport extends MisReport {
+  id: string;
+  email: string;
+  at: number;
+}
+
 export interface SchoolUser {
   email: string;
   /** The school the email belongs to, or null for an email no longer on the school list. */
@@ -32,6 +46,13 @@ export interface SchoolAuth {
   signOut(): Promise<void>;
   /** The school's case files, or null when it has none. Only a signed-in user of that school may read them. */
   readCases(schoolKey: string): Promise<unknown>;
+  /** Sends a misunderstanding report to the reports reader. At most one every 20 seconds per user. */
+  sendReport(report: MisReport): Promise<void>;
+  /** Whether the signed-in user is on the database's admins list (may read reports). */
+  isReportsReader(): Promise<boolean>;
+  /** Every report, newest first. Reports reader only. */
+  readReports(): Promise<StoredReport[]>;
+  deleteReport(id: string): Promise<void>;
   /** Local demo only: the last link "sent". */
   demoLink?(): string | null;
 }

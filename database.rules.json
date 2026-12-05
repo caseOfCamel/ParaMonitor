@@ -41,6 +41,62 @@
           ".read": "auth != null && auth.token.email_verified == true && auth.token.email != null && auth.token.email.toLowerCase().endsWith('@' + $school.replace(',', '.'))"
         }
       }
+    },
+    "reports": {
+      ".read": "auth != null && auth.token.email_verified == true && auth.token.email != null && root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true",
+      "$id": {
+        ".write": "(auth != null && auth.token.email_verified == true && auth.token.email != null && !data.exists() && newData.exists()) || (auth != null && auth.token.email_verified == true && auth.token.email != null && root.child('admins').child(auth.token.email.toLowerCase().replace('.', ',')).val() === true && !newData.exists())",
+        ".validate": "newData.hasChildren(['caseId', 'version', 'at', 'uid', 'email', 'lines']) && newData.parent().parent().child('reportLimits').child(auth.uid).val() === now",
+        "caseId": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "version": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        },
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "uid": {
+          ".validate": "newData.val() === auth.uid"
+        },
+        "email": {
+          ".validate": "newData.val() === auth.token.email.toLowerCase()"
+        },
+        "lines": {
+          "$i": {
+            ".validate": "$i.matches(/^[0-9]{1,2}$/) && newData.hasChildren(['t', 'said', 'why', 'meant'])",
+            "t": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 100000"
+            },
+            "said": {
+              ".validate": "newData.isString() && newData.val().length <= 300"
+            },
+            "why": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "meant": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "reportLimits": {
+      "$uid": {
+        ".write": "auth != null && auth.token.email_verified == true && auth.token.email != null && auth.uid === $uid",
+        ".validate": "newData.val() === now && (!data.exists() || now - data.val() > 20000)"
+      }
+    },
+    "admins": {
+      "$key": {
+        ".read": "auth != null && auth.token.email_verified == true && auth.token.email != null && auth.token.email.toLowerCase().replace('.', ',') === $key"
+      }
     }
   }
 }

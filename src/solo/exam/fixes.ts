@@ -1,3 +1,4 @@
+import type { MisReport } from '../../auth/schoolAuth';
 /**
  * Exam mode debrief fixes (phase 3). After the run the student can say what an unplaced line
  * meant ("I meant…"), or take a wrong match out of scoring ("Not what I meant"). Fixes never
@@ -5,7 +6,6 @@
  * debrief scores, and every changed line is tagged.
  */
 import type { ActionId, AssessmentId, QuestionId } from '../../cases/catalog';
-import { fmtSec } from '../../cases/runView';
 import type { Debrief, DirectiveAttempt, RunEvent } from '../../cases/types';
 import { intentLabel } from './labels';
 
@@ -122,13 +122,14 @@ const WHY: Record<string, string> = { none: 'not understood', dismissed: 'picked
  * meant, so the phrase bank can grow. Only the student's own words, the case number and the app
  * version: no other case content.
  */
-export function instructorCopy(caseId: string, appVersion: string, events: RunEvent[], fixes: Fixes): string {
-  const rows = unplaced(events, fixes).flatMap((i) => {
+/** The lines the app didn't understand (and what the student meant), as sent by "Report misunderstanding". */
+export function misReport(caseId: string, appVersion: string, events: RunEvent[], fixes: Fixes): MisReport {
+  const lines = unplaced(events, fixes).flatMap((i) => {
     const e = events[i];
     if (!isSaid(e)) return [];
     const f = fixes[i];
     const why = f?.removed ? `matched to ${intentLabel(e.intents[0])}, not what I meant` : WHY[e.outcome] ?? e.outcome;
-    return [`${fmtSec(e.t)}\t"${e.text.replace(/\s+/g, ' ')}"\t${why}\t${f?.meant ? `I meant: ${intentLabel(f.meant)}` : '(not picked)'}`];
+    return [{ t: Math.round(e.t), said: e.text.replace(/\s+/g, ' ').trim().slice(0, 300), why, meant: f?.meant ? intentLabel(f.meant).slice(0, 120) : '(not picked)' }];
   });
-  return [`PAR2Monitor ${appVersion} · case ${caseId} · Exam mode lines not understood`, ...rows].join('\n');
+  return { caseId, version: appVersion, lines: lines.slice(0, 50) };
 }

@@ -22,8 +22,11 @@ export function compareRows(a: DirectiveAttempt): CompareRow[] {
   const it = ITEMS[a.item];
   const condLabel = (id: string) => it.conditions.find((c) => c.id === id)?.label ?? id;
   const own = (s: string) => `“${s}” (your words)`;
-  const indication =
-    a.indication === 'unplaced' ? [own(a.words?.indication ?? '')] : [indicationLabel(a.indication)];
+  const ownInd = a.words?.indication;
+  const indication = [
+    ...(a.indications ?? (a.indication === 'unplaced' ? [] : [a.indication])).map(indicationLabel),
+    ...(Array.isArray(ownInd) ? ownInd : ownInd ? [ownInd] : []).map(own),
+  ];
   const conditions = [
     ...a.conditions.map((c) => `${condLabel(c.id)}${c.value != null ? ` (${c.value})` : ''}: ${c.met ? 'met' : 'not met'}`),
     ...(a.words?.conditions ?? []).map(own),
@@ -33,7 +36,7 @@ export function compareRows(a: DirectiveAttempt): CompareRow[] {
     ...(a.words?.contraindications ?? []).map(own),
   ];
   return [
-    { part: 'indication', title: 'Indication', you: indication, directive: [it.indication.label] },
+    { part: 'indication', title: 'Indication', you: indication.length ? indication : ['None stated'], directive: [it.indication.label] },
     {
       part: 'conditions',
       title: 'Conditions',

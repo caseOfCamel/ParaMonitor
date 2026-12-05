@@ -80,7 +80,8 @@ export function SignInPage({ from }: { from: ReturnTo }) {
     e?.preventDefault();
     const addr = normalizeEmail(email);
     if (!looksLikeEmail(addr)) return setErr("That isn't a valid email address.");
-    if (!schoolForEmail(addr)) return setErr(`PAR2Monitor works with school emails only. ${whichEmailsWork()}`);
+    // the reports reader may use any email; everyone else needs a school one
+    if (returnTo !== 'reports' && !schoolForEmail(addr)) return setErr(`PAR2Monitor works with school emails only. ${whichEmailsWork()}`);
     setBusy(true);
     setErr(null);
     try {
@@ -181,7 +182,7 @@ export function FinishSignIn({ onDone }: { onDone: (path: string) => void }) {
   const [err, setErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const returnTo = pending?.returnTo ?? null;
-  const after = returnTo === 'solo' ? '/solo' : returnTo === 'host' ? '/signin/host' : '/';
+  const after = returnTo === 'solo' ? '/solo' : returnTo === 'host' ? '/signin/host' : returnTo === 'reports' ? '/reports' : '/';
 
   if (!auth || user === undefined)
     return (

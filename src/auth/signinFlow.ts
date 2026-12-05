@@ -4,7 +4,7 @@
  */
 
 /** Where the student goes after signing in. "host" means a host tab is waiting in another tab. */
-export type ReturnTo = 'solo' | 'host' | null;
+export type ReturnTo = 'solo' | 'host' | 'reports' | null;
 
 export interface Pending {
   email: string;

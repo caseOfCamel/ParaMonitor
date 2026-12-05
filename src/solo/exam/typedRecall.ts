@@ -12,7 +12,7 @@ export function throughRecall(a: DirectiveAttempt): { attempt: DirectiveAttempt;
   const problems: string[] = [];
   const f = emptyRecall(a.item);
   const ind = matchIndication(a.item, indicationLabel(a.indication));
-  if (ind.outcome === 'sure' && ind.keys[0] === a.indication) f.indication = ind.keys[0];
+  if (ind.outcome === 'sure' && ind.keys[0] === a.indication) f.indications = [ind.keys[0]];
   else problems.push(`indication "${indicationLabel(a.indication)}" read as ${ind.outcome} ${ind.keys.join('/')}`);
 
   for (const c of a.conditions) {

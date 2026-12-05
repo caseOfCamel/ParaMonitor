@@ -5,6 +5,7 @@ import type { ItemId } from '../cases/directives';
 import { fmtSec, resolveCase } from '../cases/runView';
 import type { DirectiveAttempt, RunEvent, TargetResult } from '../cases/types';
 import { navigate } from '../nav';
+import { getSchoolAuth } from '../auth';
 import { APP_VERSION } from '../shared/appVersion';
 import { buildCsv, buildReport, reportFileName, saveFile, stamp, timesText, type ReportInput } from './report';
 import type { Attempt } from './SoloPage';
@@ -12,7 +13,7 @@ import { describeRunEvent } from './timeline';
 import { DirectiveRecall } from './DirectiveRecall';
 import { applyMarks, compareRows, type MarkPart } from './compare';
 import { SOLO_ITEMS } from './directiveForm';
-import { changedTargets, fixLog, hasFixes, instructorCopy, linkedEvent, unplaced, type Fix, type Fixes } from './exam/fixes';
+import { changedTargets, fixLog, hasFixes, misReport, linkedEvent, unplaced, type Fix, type Fixes } from './exam/fixes';
 import { intentLabel } from './exam/labels';
 
 /** The name a student types for their reports, kept on this device only. */
@@ -76,15 +77,17 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
   const tags = useMemo(() => changedTargets(d0, d), [d0, d]);
   const patient = useMemo(() => resolveCase(file, variation).patient, [file, variation]);
   const lines = exam ? unplaced(events, fixes) : [];
-  const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
-  const copyText = () => instructorCopy(file.id, APP_VERSION, events, fixes);
-  const copy = async () => {
+  const [sent, setSent] = useState<'sending' | 'sent' | string | null>(null);
+  const report = async () => {
+    const r = misReport(file.id, APP_VERSION, events, fixes);
+    if (!r.lines.length) return;
+    setSent('sending');
     try {
-      await navigator.clipboard.writeText(copyText());
-      setCopied('yes');
-    } catch {
-      // no clipboard access: show the text to copy by hand
-      setCopied('no');
+      await (await getSchoolAuth()).sendReport(r);
+      setSent('sent');
+    } catch (e) {
+      const msg = (e as Error).message ?? '';
+      setSent(/permission/i.test(msg) ? 'Couldn’t send. Wait 20 seconds between reports, and make sure you’re signed in with your school email.' : `Couldn’t send: ${msg || 'no connection'}`);
     }
   };
   const setFix = (i: number, f: Fix | null) =>
@@ -196,14 +199,17 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
               })}
             </ul>
             <div className="db-copy">
-              <button type="button" onClick={copy}>
-                Copy for instructor
+              <button type="button" onClick={report} disabled={sent === 'sending' || sent === 'sent' || !lines.length}>
+                {sent === 'sent' ? 'Report sent' : sent === 'sending' ? 'Sending…' : 'Report misunderstanding'}
               </button>
               <span className="db-none">
-                {copied === 'yes' ? 'Copied. Paste it in a message to your instructor.' : 'Copies only these lines and what you meant, with the case number. It helps the app understand more ways of saying things.'}
+                {sent === 'sent'
+                  ? 'Thanks. This helps the app understand more ways of saying things.'
+                  : sent && sent !== 'sending'
+                    ? sent
+                    : 'Sends only these lines and what you meant, with the case number and your school email, so the app can learn more ways of saying things.'}
               </span>
             </div>
-            {copied === 'no' && <textarea className="db-copy-text" readOnly rows={Math.min(8, lines.length + 1)} value={copyText()} onFocus={(e) => e.currentTarget.select()} aria-label="Lines for your instructor" />}
           </section>
         )}
 

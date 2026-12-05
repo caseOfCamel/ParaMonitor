@@ -3,8 +3,10 @@ import { ROOM_CODE_LENGTH } from './sync/backend';
 export type Route =
   | { page: 'landing' }
   | { page: 'solo' }
+  /** Misunderstanding reports, for the reader set in the database's admins list. */
+  | { page: 'reports' }
   /** School sign-in. `from` says where to go back to afterwards. */
-  | { page: 'signin'; from: 'solo' | 'host' | null }
+  | { page: 'signin'; from: 'solo' | 'host' | 'reports' | null }
   /** The page the email's sign-in link opens (a real path, not a # address: see FINISH_PATH). */
   | { page: 'finish' }
   | { page: 'host'; code: string }
@@ -29,7 +31,8 @@ export function parseLocation(pathname: string, hash: string): Route {
 export function parseRoute(hash: string): Route {
   const m = hash.replace(/^#\/?/, '').split('/');
   if (m[0] === 'solo') return { page: 'solo' };
-  if (m[0] === 'signin') return { page: 'signin', from: m[1] === 'solo' || m[1] === 'host' ? m[1] : null };
+  if (m[0] === 'reports') return { page: 'reports' };
+  if (m[0] === 'signin') return { page: 'signin', from: m[1] === 'solo' || m[1] === 'host' || m[1] === 'reports' ? m[1] : null };
   if ((m[0] === 'host' || m[0] === 'join') && m[1]) {
     let code = m[1];
     try {

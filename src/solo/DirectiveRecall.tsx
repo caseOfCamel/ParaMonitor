@@ -102,7 +102,7 @@ export function DirectiveRecall({
   const it = ITEMS[item];
   const [f, setF] = useState<RecallForm>(() => emptyRecall(item));
   const set = (patch: Partial<RecallForm>) => setF((x) => ({ ...x, ...patch }));
-  const [indOptions, setIndOptions] = useState<{ text: string; keys: string[] } | null>(null);
+  const [indUnclear, setIndUnclear] = useState<Unclear<string>[]>([]);
   const [condUnclear, setCondUnclear] = useState<Unclear<ConditionConcept>[]>([]);
   const [contraUnclear, setContraUnclear] = useState<Unclear<ContraConcept>[]>([]);
   const missing = recallMissing(item, f);
@@ -118,12 +118,10 @@ export function DirectiveRecall({
   const addIndication = (text: string) => {
     const r = matchIndication(item, text);
     if (r.outcome === 'sure') {
-      set({ indication: r.keys[0] });
-      words({ indication: '' });
-      setIndOptions(null);
+      setF((x) => (x.indications.includes(r.keys[0]) ? x : { ...x, indications: [...x.indications, r.keys[0]] }));
     } else {
-      words({ indication: text });
-      setIndOptions({ text, keys: r.keys });
+      setF((x) => ({ ...x, words: { ...x.words, indication: [...x.words.indication, text] } }));
+      setIndUnclear((u) => [...u, { text, options: r.keys }]);
     }
   };
   const addConditions = (text: string) => {
@@ -168,46 +166,30 @@ export function DirectiveRecall({
       </p>
 
       <fieldset>
-        <legend>1. Indication</legend>
-        {f.indication || f.words.indication ? (
+        <legend>1. Indications</legend>
+        <Entry label="Indications" placeholder="Why, or “not indicated”" onAdd={addIndication} />
+        <UnclearList
+          items={indUnclear}
+          label={indicationLabel}
+          onPick={(u, k) => {
+            setF((x) => ({ ...x, indications: x.indications.includes(k) ? x.indications : [...x.indications, k], words: { ...x.words, indication: without(x.words.indication, u.text) } }));
+            setIndUnclear((l) => l.filter((y) => y !== u));
+          }}
+          onDrop={(u) => {
+            words({ indication: without(f.words.indication, u.text) });
+            setIndUnclear((l) => l.filter((y) => y !== u));
+          }}
+        />
+        {f.indications.length > 0 && (
           <div className="dc-chips">
-            <span className="dc-chip">
-              {f.indication ? indicationLabel(f.indication) : <>“{f.words.indication}” <em className="dc-own">your words</em></>}
-              <button
-                type="button"
-                className="dc-x"
-                aria-label="Change the indication"
-                onClick={() => {
-                  setF((x) => ({ ...x, indication: null, words: { ...x.words, indication: '' } }));
-                  setIndOptions(null);
-                }}
-              >
-                ×
-              </button>
-            </span>
-          </div>
-        ) : (
-          <Entry label="Indication" placeholder="Why, or “not indicated”" onAdd={addIndication} />
-        )}
-        {indOptions && indOptions.keys.length > 0 && !f.indication && (
-          <div className="ex-dym">
-            <span>Kept as you wrote it. Or did you mean</span>
-            {indOptions.keys.map((k) => (
-              <button
-                key={k}
-                type="button"
-                className="small"
-                onClick={() => {
-                  setF((x) => ({ ...x, indication: k, words: { ...x.words, indication: '' } }));
-                  setIndOptions(null);
-                }}
-              >
+            {f.indications.map((k) => (
+              <span key={k} className="dc-chip">
                 {indicationLabel(k)}
-              </button>
+                <button type="button" className="dc-x" aria-label={`Remove ${indicationLabel(k)}`} onClick={() => set({ indications: f.indications.filter((x) => x !== k) })}>
+                  ×
+                </button>
+              </span>
             ))}
-            <button type="button" className="small ghost" onClick={() => setIndOptions(null)}>
-              Keep my words
-            </button>
           </div>
         )}
       </fieldset>
