@@ -61,7 +61,10 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
   const room = useMemo(() => new SoloRoom(initialScenario(file, skin, Date.now())), [file, skin]);
   const engine = useMemo(() => new SoloEngine(file, variation), [file, variation]);
   const view = useDevice(room, SOLO_CODE, 'Solo');
+  /** Arrival at the patient: every case time counts from here. */
   const [startAt, setStartAt] = useState<number | null>(null);
+  /** When the student started their CEMCAP (pre-arrival checklist), if they did. */
+  const [cemcapAt, setCemcapAt] = useState<number | null>(null);
   const startRef = useRef<number | null>(null);
   const [feed, setFeed] = useState<Message[]>([]);
   const [attached, setAttached] = useState<Set<ProcedureId>>(new Set());
@@ -150,12 +153,17 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
     return () => window.clearInterval(id);
   }, [startAt, engine, apply, say, hints, file, tNow]);
 
+  const startCemcap = () => setCemcapAt(Date.now());
+
+  /** Arrive at the patient. Without a CEMCAP first, both clocks start now and the debrief flags it. */
   const begin = () => {
     const now = Date.now();
     startRef.current = now;
     setStartAt(now);
     room.update((s) => ({ ...s, clockRunning: true, startedAt: now, pausedAt: now }));
-    say({ t: 0, kind: 'note', title: 'Patient contact', text: 'The clock is running.' });
+    const cemcapSec = cemcapAt == null ? null : Math.max(0, Math.round((now - cemcapAt) / 1000));
+    record({ t: 0, kind: 'arrive', cemcapSec });
+    say({ t: 0, kind: 'note', title: 'Patient contact', text: cemcapSec == null ? 'The clock is running. (CEMCAP wasn’t started.)' : 'The scenario clock is running.' });
   };
 
   const doAction = (id: ActionId) => {
@@ -299,13 +307,24 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
   const lp = skin === 'lp15';
   const started = startAt != null;
   const clock = started ? fmtSec((view.now - startAt) / 1000) : '0:00';
+  const firstAt = cemcapAt ?? startAt;
+  const total = firstAt != null ? fmtSec((view.now - firstAt) / 1000) : '0:00';
   const label = mode === 'number' ? `${file.id} · ${file.title}` : `${CATEGORIES[file.category]} case`;
 
   return (
     <div className="solo-run" onPointerDown={() => view.actions.unlockAudio()}>
       <div className="sr-bar">
         <span className="sr-case">{label}</span>
-        <span className="sr-clock" aria-label="Scenario clock">{clock}</span>
+        <span className="sr-clocks">
+          <span className="sr-clock-l">Total</span>
+          <span className="sr-clock sr-clock-total" aria-label="Total time, from CEMCAP">
+            {total}
+          </span>
+          <span className="sr-clock-l">On scene</span>
+          <span className="sr-clock" aria-label="Scenario clock, from arrival">
+            {clock}
+          </span>
+        </span>
         {exam && <span className="sr-badge">Exam mode</span>}
         {hints && <span className="sr-badge">Hints on</span>}
         <button onClick={view.actions.toggleMute}>{view.muted ? 'Unmute' : 'Mute'}</button>
@@ -341,9 +360,19 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
             <h3>Dispatch</h3>
             <p>{file.dispatch}</p>
             {!started && (
-              <button className="primary big" onClick={begin}>
-                Arrive at the patient (start the clock)
-              </button>
+              <div className="sr-start">
+                {cemcapAt == null ? (
+                  <button className="primary big" onClick={startCemcap}>
+                    Start CEMCAP (starts the total clock)
+                  </button>
+                ) : (
+                  <p className="sr-cemcap">✓ CEMCAP started. Say it out loud, then arrive.</p>
+                )}
+                <button className={`big ${cemcapAt != null ? 'primary' : ''}`} onClick={begin}>
+                  Arrive at the patient (starts the scenario clock)
+                </button>
+                <p className="sr-note">Anything timed in the case counts from arrival.</p>
+              </div>
             )}
           </div>
           {started && (

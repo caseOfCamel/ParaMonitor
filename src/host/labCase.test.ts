@@ -28,9 +28,12 @@ describe('lab case sheet', () => {
   it('lists findings in exam order', () => {
     const rows = sheetFindings(bleed, null, 'baseline');
     expect(rows.length).toBeGreaterThan(0);
-    const order = Object.values(ASSESSMENTS) as string[];
+    // two keys get their own names on the sheet
+    const order = (Object.values(ASSESSMENTS) as string[]).map((l) => (l.startsWith('Shock assessment') ? 'Cap refill' : l.startsWith('Rapid body survey') ? 'Life threats (rapid body survey)' : l));
     const idx = rows.map((r) => order.indexOf(r.label));
+    expect(idx).not.toContain(-1);
     expect(idx).toEqual([...idx].sort((a, b) => a - b));
+    expect(rows.find((r) => r.label === 'Cap refill')?.text).toBe('Over 2 seconds.');
   });
 
   it('groups cases by category', () => {

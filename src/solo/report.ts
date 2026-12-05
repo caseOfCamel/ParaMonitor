@@ -6,6 +6,7 @@
  * debrief questions, so the case content doesn't travel with it.
  */
 import { DOMAINS } from '../cases/catalog';
+import { runTimes } from '../cases/debrief';
 import { fmtSec } from '../cases/runView';
 import type { CaseFile, Debrief, DirectiveRow, RunEvent } from '../cases/types';
 import { timelineRows } from './timeline';
@@ -69,6 +70,17 @@ function directiveParts(row: DirectiveRow) {
 
 const variationLabel = (file: CaseFile, variation: string | null) => (variation ? file.variations?.find((v) => v.id === variation)?.label ?? variation : null);
 
+/** "Total 9:12 (CEMCAP 1:05, on scene 8:07)", for runs that logged their arrival. */
+export function timesText(events: RunEvent[]): string | null {
+  if (!events.some((e) => e.kind === 'arrive')) return null;
+  const t = runTimes(events);
+  return `Total ${fmtSec(t.totalSec)} (CEMCAP ${t.cemcapSec == null ? 'not started' : fmtSec(t.cemcapSec)}, on scene ${fmtSec(t.sceneSec)})`;
+}
+const timesLine = (events: RunEvent[]) => {
+  const t = timesText(events);
+  return t ? [`Time: ${t}`] : [];
+};
+
 export function buildReport(r: ReportInput): ReportModel {
   const { file, debrief: d } = r;
   const tag = (id: string) => (r.tags?.[id] ? ` · ${r.tags[id]}` : '');
@@ -81,6 +93,7 @@ export function buildReport(r: ReportInput): ReportModel {
     ...(v ? [`Variation: ${v}`] : []),
     `Mode: ${r.exam ? 'Exam' : 'Practice'}`,
     `Hints: ${r.hints ? 'on' : 'off'}`,
+    ...timesLine(r.events),
     `PAR2Monitor ${r.appVersion}`,
   ];
   const sections: ReportSection[] = [];
@@ -124,6 +137,8 @@ export function buildCsv(r: ReportInput): string {
   const tag = (id: string) => (r.tags?.[id] ? ` · ${r.tags[id]}` : '');
   const lateRows = r.events.flatMap((e) => (e.kind === 'directive' ? [!!e.late] : []));
   const order = (s: string) => (s === 'missed' ? 0 : 1);
+  const times = timesText(r.events);
+  if (times) rows.push([...base, 'times', '', 'Run time', '', times]);
   for (const t of [...d.targets].sort((a, b) => order(a.status) - order(b.status))) {
     rows.push([...base, 'target', '', t.label, t.status === 'missed' ? (t.critical ? 'missed (critical)' : 'missed') : 'hit', `${t.detail} · ${DOMAINS[t.domain]}${tag(t.id)}`]);
   }

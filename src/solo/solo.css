@@ -131,6 +131,39 @@ button.small {
   font-weight: 700;
   font-size: 18px;
 }
+.sr-clocks {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.sr-clock-l {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.sr-clock-total {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-right: 4px;
+}
+.sr-start {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sr-start .sr-note {
+  margin: 0;
+}
+.sr-cemcap {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(80, 200, 120, 0.12);
+  color: var(--text, inherit);
+  font-weight: 600;
+}
 .sr-badge {
   background: #3a2a10;
   color: var(--warn);

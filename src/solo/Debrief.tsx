@@ -6,7 +6,7 @@ import { fmtSec, resolveCase } from '../cases/runView';
 import type { DirectiveAttempt, RunEvent, TargetResult } from '../cases/types';
 import { navigate } from '../nav';
 import { APP_VERSION } from '../shared/appVersion';
-import { buildCsv, buildReport, reportFileName, saveFile, stamp, type ReportInput } from './report';
+import { buildCsv, buildReport, reportFileName, saveFile, stamp, timesText, type ReportInput } from './report';
 import type { Attempt } from './SoloPage';
 import { describeRunEvent } from './timeline';
 import { DirectiveRecall } from './DirectiveRecall';
@@ -137,6 +137,8 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
         <p className="db-meta">
           {stamp(date)} {v && <> · Variation: {v.label}</>} {exam && <span className="sr-badge">Exam mode</span>} {hints && <span className="sr-badge">Hints on</span>}
         </p>
+
+        {timesText(events) && <p className="db-meta db-times">{timesText(events)}</p>}
 
         {d.critical.length > 0 && (
           <section className="db-critical">

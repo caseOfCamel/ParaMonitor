@@ -54,6 +54,11 @@ export type RunEvent =
    * app made of it. The steps it acted on follow as their own events.
    */
   | { t: number; kind: 'said'; text: string; outcome: SaidOutcome; intents: string[]; fix?: SaidFix }
+  /**
+   * Solo: arrival at the patient, always at t = 0 (every case time counts from arrival).
+   * `cemcapSec` is how long the CEMCAP ran before it; null when it wasn't started.
+   */
+  | { t: number; kind: 'arrive'; cemcapSec: number | null }
   | { t: number; kind: 'end' };
 
 /**
