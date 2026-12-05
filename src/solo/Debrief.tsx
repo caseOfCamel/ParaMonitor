@@ -1,5 +1,6 @@
 import { CATEGORIES, DOMAINS } from '../cases/catalog';
 import { buildDebrief } from '../cases/debrief';
+import { fmtSec } from '../cases/runView';
 import type { RunEvent, TargetResult } from '../cases/types';
 import { navigate } from '../nav';
 import type { Attempt } from './SoloPage';
@@ -20,8 +21,7 @@ function TargetRow({ r }: { r: TargetResult }) {
 
 export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt; events: RunEvent[]; onRetry: () => void; onPick: () => void }) {
   const { file, variation, hints } = attempt;
-  // solo practice has no Directive check screen yet, so medication and airway-device steps aren't scored
-  const d = buildDebrief(file, events, variation, { directives: false });
+  const d = buildDebrief(file, events, variation);
   const missed = d.targets.filter((t) => t.status === 'missed');
   const hit = d.targets.filter((t) => t.status === 'hit');
   const v = variation ? file.variations?.find((x) => x.id === variation) : null;
@@ -57,22 +57,6 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
           {hit.length ? <ul className="db-list">{hit.map((r) => <TargetRow key={r.id} r={r} />)}</ul> : <p className="db-none">None yet.</p>}
         </section>
 
-        {d.notScored.length > 0 && (
-          <section>
-            <h3>Not scored yet ({d.notScored.length})</h3>
-            <p className="db-none">Solo practice can't do Directive checks yet, so these medication and airway steps aren't scored. Your instructor can cover them.</p>
-            <ul className="db-list">
-              {d.notScored.map((r) => (
-                <li key={r.id} className="db-target n/a">
-                  <span className="db-mark">–</span>
-                  <span className="db-label">{r.label}</span>
-                  <span className="db-domain">{DOMAINS[r.domain]}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
         {d.directives.length > 0 && (
           <section>
             <h3>Directive checks</h3>
@@ -86,9 +70,9 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
                   ['5 rights and dose', row.rights],
                 ] as const;
                 return (
-                  <li key={i} className="db-directive">
+                  <li key={i} className={`db-directive ${row.critical ? 'critical' : ''}`}>
                     <b>
-                      {row.label} {row.given ? 'given' : 'withheld'}
+                      <span className="sr-t">{fmtSec(row.t)}</span> {row.label} {row.given ? 'given' : 'withheld'}
                     </b>
                     <ul>
                       {parts.map(([name, p]) =>

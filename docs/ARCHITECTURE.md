@@ -219,7 +219,17 @@ upload. In local demo mode (no Firebase), cases are read from localStorage
   current state and the variation.
 - `SoloRun.tsx`: monitor plus the patient panel (assess, ask, sensors and CPR, airway, trauma,
   calls). Attaching a sensor reveals it on the monitor and records what it reads.
+- `DirectiveCheck.tsx` + `directiveForm.ts`: the Directive check form, opened from
+  "Medications and directives" (ketorolac is left out for now). Indication, conditions (with the
+  value read), contraindications (present / ruled out, and how), give or withhold, and the 5
+  rights. Submitting records a `directive` run event, so rules on `give(...)` move the patient.
+  The run never says whether a check was right; `checkDirectives` scores it in the debrief.
+  While CPAP is on, the panel has pressure steps (±2.5) and Remove, recorded as `cpap_pressure`
+  and `cpap_off` for the titration check.
 - `Debrief.tsx`: critical items, missed, hit, Directive checks, timeline and teaching points.
+- `privateReplay.test.ts`: plays each real case's model run through the solo engine, with every
+  Directive check sent through the form, and expects the same patient states, nothing missed
+  and every check correct. Skipped when the private cases folder isn't there.
 
 ## 7. Lab scenarios on the instructor panel
 
