@@ -285,6 +285,17 @@ checked. "Right drug" offers the whole drug box (every solo drug formulation, lo
 included). `exam/typedRecall.ts` types each model run's checks into the form for the tests; the
 private replay does this for all 19 cases.
 
+**Exam mode mic** (`src/solo/exam/speech.ts`, `src/solo/usePushToTalk.ts`): push to talk with the
+browser's Web Speech API. Hold the mic button, or Space in the empty command box; letting go
+stops listening. The words show in the box while listening and wait there 1.2 s before they're
+sent through the same matcher as a typed line; tapping or typing in the box holds them for
+editing. Where `SpeechRecognition.available({processLocally: true})` says English works on the
+device, the first press installs the pack and later presses transcribe locally. Elsewhere a
+one-time notice (accepted per device, `paramonitor:solo:micNotice`) says the browser's maker
+transcribes the words; "Type instead" hides the mic. Browsers without the API get no mic. Word
+hints (`SPEECH_WORDS`, catalog terms only) are passed as `SpeechRecognitionPhrase`s where
+supported.
+
 ## 7. Lab scenarios on the instructor panel
 
 - The **Lab Scenarios** card unlocks with the same course code as solo practice (one localStorage key, `paramonitor:solo:code`, via `src/cases/loadCourse.ts`). Unlocking on either screen unlocks both on that device.
