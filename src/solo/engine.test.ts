@@ -3,6 +3,7 @@ import { fictionalLegBleed } from '../cases/fixtures/fictionalLegBleed';
 import { fictionalWheeze } from '../cases/fixtures/fictionalWheeze';
 import { RunView, resolveCase } from '../cases/runView';
 import type { RunEvent } from '../cases/types';
+import { buildDebrief } from '../cases/debrief';
 import { dueHint, SoloEngine } from './engine';
 import { pickRandom, pickVariation, searchCases } from './picker';
 import { caseKey, compareCaseIds, packForUpload, parseCourseCases } from '../cases/course';
@@ -154,11 +155,54 @@ describe('v2.1 exam steps', () => {
   });
 });
 
-describe('plain oxygen', () => {
-  it('meets targets and rules that want a nasal cannula or NRB', () => {
+describe('oxygen', () => {
+  const o2 = { anyOf: [{ do: 'o2_nrb' as const }, { do: 'o2_nc' as const }] };
+  it('plain oxygen still makes the patient respond (rules)', () => {
     const run = new RunView(resolveCase(fictionalWheeze, null), [{ t: 10, kind: 'do', id: 'o2' }]);
-    expect(run.find({ anyOf: [{ do: 'o2_nrb' }, { do: 'o2_nc' }] })).toBe(0);
-    expect(run.find({ do: 'o2_nc' })).toBe(0);
+    expect(run.find(o2)).toBe(0);
     expect(run.revealedBefore(['do:o2_nrb'], 5)).toBe(true);
+  });
+  const debriefO2 = (events: RunEvent[]) => buildDebrief(fictionalWheeze, events).targets.find((t) => t.id === 'o2')!;
+  it('counts separate lines ("O2", "15 L", "non-rebreather") as one, from the first', () => {
+    const r = debriefO2([
+      { t: 10, kind: 'do', id: 'o2' },
+      { t: 20, kind: 'do', id: 'o2', value: 15 },
+      { t: 30, kind: 'do', id: 'o2_nrb' },
+    ]);
+    expect(r.status).toBe('hit');
+    expect(r.detail).toContain('0:10');
+    expect(debriefO2([{ t: 12, kind: 'do', id: 'o2_nrb', value: 15 }]).status).toBe('hit');
+  });
+  it('misses without a device or a flow, or with a flow out of range, and says why', () => {
+    expect(debriefO2([{ t: 10, kind: 'do', id: 'o2' }])).toMatchObject({ status: 'missed', detail: 'oxygen applied, but no device or flow named' });
+    expect(debriefO2([{ t: 10, kind: 'do', id: 'o2', value: 15 }])).toMatchObject({ status: 'missed', detail: 'oxygen at 15 L/min, but no device named' });
+    expect(debriefO2([{ t: 10, kind: 'do', id: 'o2_nrb' }])).toMatchObject({ status: 'missed', detail: 'O2 by non-rebreather, but no flow rate given' });
+    expect(debriefO2([{ t: 10, kind: 'do', id: 'o2_nc', value: 8 }])).toMatchObject({ status: 'missed', detail: 'O2 by nasal cannula at 8 L/min (should be 1 to 6 L/min)' });
+    expect(debriefO2([{ t: 10, kind: 'do', id: 'o2_nrb', value: 6 }]).status).toBe('missed');
+  });
+  it('takes every device in its range: nasal cannula, simple face mask, NRB, BVM at 15', () => {
+    for (const [id, ok, bad] of [
+      ['o2_nc', [1, 6], [0.5, 7]],
+      ['o2_sfm', [6, 10], [5, 11]],
+      ['o2_nrb', [10, 15], [9, 16]],
+      ['bvm', [15], [10]],
+    ] as const) {
+      for (const v of ok) expect(debriefO2([{ t: 10, kind: 'do', id, value: v }]).status, `${id} ${v}`).toBe('hit');
+      for (const v of bad) expect(debriefO2([{ t: 10, kind: 'do', id, value: v }]).status, `${id} ${v}`).toBe('missed');
+    }
+    // a BVM without a flow is ventilation, not oxygen
+    expect(debriefO2([{ t: 10, kind: 'do', id: 'bvm' }]).status).toBe('missed');
+  });
+  it('a wrong flow put right later counts; "O2 stopped" starts a new one', () => {
+    expect(debriefO2([{ t: 10, kind: 'do', id: 'o2_nc', value: 10 }, { t: 40, kind: 'do', id: 'o2_nrb' }]).status).toBe('hit');
+    expect(debriefO2([{ t: 10, kind: 'do', id: 'o2_nrb' }, { t: 20, kind: 'do', id: 'o2_stop' }, { t: 30, kind: 'do', id: 'o2', value: 15 }]).status).toBe('missed');
+  });
+});
+
+describe('any pain?', () => {
+  it('a case with pain repeats its signs and symptoms; one without says there is none', () => {
+    const bleed = new SoloEngine({ ...fictionalLegBleed, answers: { ...fictionalLegBleed.answers, symptoms: 'My leg is throbbing.' } });
+    expect(bleed.answer('pain')).toBe('My leg is throbbing.');
+    expect(new SoloEngine(fictionalWheeze).answer('pain')).toBe('No pain indicated.');
   });
 });

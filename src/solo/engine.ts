@@ -100,6 +100,11 @@ export class SoloEngine {
 
   /** The answer to a question, from the case (with its variation). */
   answer(id: QuestionId): string {
+    // "any pain?": a case with pain repeats its signs and symptoms; one without says so
+    if (id === 'pain' && this.c.answers.pain == null) {
+      const pain = this.state.facts?.pain ?? this.c.facts.pain;
+      return pain ? (this.c.answers.symptoms ?? 'Nothing to add.') : 'No pain indicated.';
+    }
     return this.c.answers[id] ?? 'Nothing to add.';
   }
 

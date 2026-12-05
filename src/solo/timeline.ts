@@ -1,5 +1,5 @@
 /** Plain-language lines for a run's events, for the debrief timeline. */
-import { ACTIONS, ASSESSMENTS, QUESTIONS } from '../cases/catalog';
+import { ACTIONS, ASSESSMENTS, O2_IDS, QUESTIONS } from '../cases/catalog';
 import { ITEMS } from '../cases/directives';
 import { intentLabel } from './exam/labels';
 import { fmtSec } from '../cases/runView';
@@ -24,6 +24,7 @@ export function describeRunEvent(ev: RunEvent, file: CaseFile): string {
 function describe(ev: RunEvent, file: CaseFile): string {
   switch (ev.kind) {
     case 'do':
+      if (ev.value != null && (O2_IDS.includes(ev.id) || ev.id === 'bvm')) return ev.id === 'o2' ? `Oxygen flow ${ev.value} L/min` : `${ACTIONS[ev.id]}${ev.id === 'bvm' ? ' with O2' : ''} at ${ev.value} L/min`;
       return ACTIONS[ev.id] + (ev.value != null ? ` (${ev.value})` : '');
     case 'ask':
       return `Asked: ${QUESTIONS[ev.id]}`;

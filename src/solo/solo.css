@@ -816,3 +816,22 @@ button.small {
     width: 30%;
   }
 }
+
+/* Practice mode oxygen: device + flow */
+.sr-o2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.sr-o2 input { width: 5em; }
+
+/* debrief: actions beside the title (they wrap under it on phones) */
+.db-titlebar { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+.db-titlebar h2 { margin: 0; flex: 1 1 auto; min-width: 0; }
+.db-titlebar .db-actions { margin-top: 2px; flex: none; flex-wrap: nowrap; gap: 8px; }
+.db-titlebar .db-actions button { padding: 6px 12px; font-size: 14px; }
+@media (max-width: 700px) {
+  .db-titlebar { flex-wrap: wrap; }
+  .db-titlebar .db-actions { flex-wrap: wrap; }
+}
+/* the timeline is a full section, not a fold */
+.db-timeline { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; background: var(--panel-2); }
+.db-timeline-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.db-timeline-head h3 { margin: 0; }
+.db-timeline table { width: 100%; }
