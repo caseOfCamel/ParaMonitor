@@ -5,7 +5,7 @@ import type { DirectiveAttempt, Patient } from '../cases/types';
 import { conditionVital, emptyForm, indicationChoices, missingForSubmit, routesFor, toAttempt, unanswered, unitsFor, type DirectiveForm, type How } from './directiveForm';
 
 /** Two or three buttons that act as one choice. Clicking the picked one again clears it. */
-function Choice<T extends string | boolean>({ value, options, onChange, label }: { value: T | null; options: [T, string][]; onChange: (v: T | null) => void; label: string }) {
+export function Choice<T extends string | boolean>({ value, options, onChange, label }: { value: T | null; options: [T, string][]; onChange: (v: T | null) => void; label: string }) {
   return (
     <span className="dc-choice" role="group" aria-label={label}>
       {options.map(([v, text]) => (

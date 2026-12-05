@@ -274,6 +274,17 @@ the app misread. Fixes change only the event log the debrief scores, never the r
   after the run" tag on screen and in the PDF/CSV (`ReportInput.tags`), and late Directive check
   rows are tagged too. Fixes live only in the debrief screen and the files it saves.
 
+**Exam mode Directive check** (`src/solo/DirectiveRecall.tsx`, `src/solo/exam/recall.ts`): the
+same questions as the Practice form, answered from memory. The indication is typed and matched
+against this directive's choices and decoys, every other directive's indication and "not
+indicated". Conditions and contraindications are typed (several per line), matched against every
+condition concept and every contraindication in the catalog (plus "allergies" for all allergy
+facts), and shown as chips the student marks Met / Not met or Present / Ruled out ("no…" lines
+start as Ruled out). Anything not mentioned is left out of the attempt, so it scores as not
+checked. "Right drug" offers the whole drug box (every solo drug formulation, look-alikes
+included). `exam/typedRecall.ts` types each model run's checks into the form for the tests; the
+private replay does this for all 19 cases.
+
 ## 7. Lab scenarios on the instructor panel
 
 - The **Lab Scenarios** card unlocks with the same course code as solo practice (one localStorage key, `paramonitor:solo:code`, via `src/cases/loadCourse.ts`). Unlocking on either screen unlocks both on that device.

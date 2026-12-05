@@ -148,7 +148,8 @@ export function toClause(text: string): Clause {
   let s = ` ${clean(text)} `;
   const negated = KEEP_FOR_NEGATION.test(s) && !/\b(not breathing|no pulse|not responding|not moving)\b/.test(s);
   let value: Value | undefined;
-  const num = /(\d+(?:\.\d+)?)\s*([a-z/0-9]+)?/.exec(s.replace(/\b(3|three|4|four|12|twelve)[- ]?leads?\b/g, ' '));
+  // a number that isn't part of a word (spo2, o2, etco2)
+  const num = /(?<![a-z\d.])(\d+(?:\.\d+)?)\s*([a-z/0-9]+)?/.exec(s.replace(/\b(3|three|4|four|12|twelve)[- ]?leads?\b/g, ' '));
   if (num) {
     const unit = UNIT.find(([re]) => re.test(num[2] ?? ''))?.[1];
     value = { value: Number(num[1]), ...(unit ? { unit } : {}) };

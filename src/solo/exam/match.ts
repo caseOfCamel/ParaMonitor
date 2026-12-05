@@ -33,21 +33,22 @@ export interface StepMatch {
 /** Cut-offs, tuned on the test set (exam.test.ts). */
 export const TUNING = { sure: 0.7, gap: 0.15, close: 0.45, /** a lower score is still sure when nothing else comes near */ lone: 0.55, loneGap: 0.25 };
 
-interface Phrase {
-  intent: IntentKey;
+interface Phrase<K extends string> {
+  intent: K;
   tokens: string[];
 }
 
-class Bank {
-  readonly phrases: Phrase[] = [];
+/** A phrase bank prepared for matching: tokens, word weights and spelling targets. */
+export class Bank<K extends string = IntentKey> {
+  readonly phrases: Phrase<K>[] = [];
   readonly vocab = new Set<string>();
   /** Spellings to correct towards: bank words, and alias words with the token they become. */
   private readonly targets = new Map<string, string>();
   private readonly idf = new Map<string, number>();
 
-  constructor(bank: Partial<Record<IntentKey, string[]>>) {
-    const df = new Map<string, Set<IntentKey>>();
-    for (const [intent, lines] of Object.entries(bank) as [IntentKey, string[]][]) {
+  constructor(bank: Partial<Record<K, string[]>>) {
+    const df = new Map<string, Set<K>>();
+    for (const [intent, lines] of Object.entries(bank) as [K, string[]][]) {
       for (const line of lines) {
         const tokens = [...new Set(toClause(line).tokens)];
         if (!tokens.length) continue;
@@ -89,23 +90,23 @@ class Bank {
   }
 }
 
-const BANK = new Bank(PHRASES);
+const BANK = new Bank<IntentKey>(PHRASES);
 
 /**
  * How well a line's tokens fit one phrase: weighted coverage of the phrase (did they say the
  * phrase's key words?) and of the line (is most of what they said explained by it?).
  */
-function fit(line: string[], phrase: string[]): number {
+function fit(bank: Bank<string>, line: string[], phrase: string[]): number {
   const have = new Set(line);
   let hitW = 0, phraseW = 0, lineW = 0, lineHitW = 0;
   for (const t of phrase) {
-    const w = BANK.weight(t);
+    const w = bank.weight(t);
     phraseW += w;
     if (have.has(t)) hitW += w;
   }
   const inPhrase = new Set(phrase);
   for (const t of have) {
-    const w = BANK.weight(t);
+    const w = bank.weight(t);
     lineW += w;
     if (inPhrase.has(t)) lineHitW += w;
   }
@@ -119,16 +120,30 @@ function fit(line: string[], phrase: string[]): number {
 const QUESTION = /^\s*(is|are|was|were|does|do|did|has|have|any|what|how|when|where)\b|\?\s*$/i;
 const REQUEST = /^\s*(can|could|would|will) (you|we|i)\b|^\s*let'?s\b/i;
 
-/** Every step's best score for these tokens, best first. */
-export function rank(tokens: string[], question = false): Candidate[] {
-  const fixed = tokens.map((t) => BANK.correct(t));
-  const best = new Map<IntentKey, number>();
-  for (const p of BANK.phrases) {
-    let s = fit(fixed, p.tokens);
-    if (question && (p.intent.startsWith('do:') || p.intent.startsWith('give:'))) s *= 0.85;
+/** Every key's best score for these tokens in any bank, best first. */
+export function rankIn<K extends string>(bank: Bank<K>, tokens: string[], adjust?: (key: K, score: number) => number): { intent: K; score: number }[] {
+  const fixed = tokens.map((t) => bank.correct(t));
+  const best = new Map<K, number>();
+  for (const p of bank.phrases) {
+    let s = fit(bank as Bank<string>, fixed, p.tokens);
+    if (adjust) s = adjust(p.intent, s);
     if (s > (best.get(p.intent) ?? 0)) best.set(p.intent, s);
   }
   return [...best].map(([intent, score]) => ({ intent, score })).sort((a, b) => b.score - a.score);
+}
+
+/** Every step's best score for these tokens, best first. */
+export const rank = (tokens: string[], question = false): Candidate[] =>
+  rankIn(BANK, tokens, question ? (k, s) => (k.startsWith('do:') || k.startsWith('give:') ? s * 0.85 : s) : undefined);
+
+/** sure / close / none for a ranked list, with the same cut-offs as typed commands. */
+export function decideRanked<K extends string>(top: { intent: K; score: number }[]): { outcome: 'sure' | 'close' | 'none'; keys: K[] } {
+  const [a, b] = top;
+  const T = TUNING;
+  if (!a || a.score < T.close) return { outcome: 'none', keys: [] };
+  const gap = a.score - (b?.score ?? 0);
+  if ((a.score >= T.sure && gap >= T.gap) || (a.score >= T.lone && gap >= T.loneGap)) return { outcome: 'sure', keys: [a.intent] };
+  return { outcome: 'close', keys: b && b.score >= T.close && gap < T.gap ? [a.intent, b.intent] : [a.intent] };
 }
 
 function decide(c: Clause): StepMatch {

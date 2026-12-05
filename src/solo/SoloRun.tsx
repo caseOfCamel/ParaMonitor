@@ -12,6 +12,7 @@ import { FitToScreen } from '../skins/FitToScreen';
 import { LP15Skin, LP_H, LP_W } from '../skins/LP15Skin';
 import { XSeriesSkin, XS_H, XS_TOP, XS_W } from '../skins/XSeriesSkin';
 import { DirectiveCheck } from './DirectiveCheck';
+import { DirectiveRecall } from './DirectiveRecall';
 import { ExamCommand, type Pending } from './ExamCommand';
 import { matchLine } from './exam/match';
 import { toClause, type Value } from './exam/normalize';
@@ -360,7 +361,11 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
                 {exam && <ExamCommand onLine={runLine} pending={pending} onChoose={choose} />}
               </div>
               {dirItem ? (
-                <DirectiveCheck key={dirItem} item={dirItem} patient={engine.c.patient} onSubmit={submitDirective} onCancel={() => setDirItem(null)} />
+                exam ? (
+                  <DirectiveRecall key={dirItem} item={dirItem} patient={engine.c.patient} onSubmit={submitDirective} onCancel={() => setDirItem(null)} />
+                ) : (
+                  <DirectiveCheck key={dirItem} item={dirItem} patient={engine.c.patient} onSubmit={submitDirective} onCancel={() => setDirItem(null)} />
+                )
               ) : exam ? (
                 <>
                   <details open>

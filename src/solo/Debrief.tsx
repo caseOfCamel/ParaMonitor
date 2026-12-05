@@ -9,7 +9,7 @@ import { APP_VERSION } from '../shared/appVersion';
 import { buildCsv, buildReport, reportFileName, saveFile, stamp, type ReportInput } from './report';
 import type { Attempt } from './SoloPage';
 import { describeRunEvent } from './timeline';
-import { DirectiveCheck } from './DirectiveCheck';
+import { DirectiveRecall } from './DirectiveRecall';
 import { SOLO_ITEMS } from './directiveForm';
 import { changedTargets, fixLog, hasFixes, linkedEvent, unplaced, type Fix, type Fixes } from './exam/fixes';
 import { intentLabel } from './exam/labels';
@@ -167,7 +167,7 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
                         <MeantPicker onPick={(key) => pickMeant(i, key)} />
                       )}
                     </div>
-                    {giving?.i === i && <DirectiveCheck key={giving.item} item={giving.item} patient={patient} onSubmit={(c) => gave(i, c)} onCancel={() => setGiving(null)} afterRun />}
+                    {giving?.i === i && <DirectiveRecall key={giving.item} item={giving.item} patient={patient} onSubmit={(c) => gave(i, c)} onCancel={() => setGiving(null)} afterRun />}
                   </li>
                 );
               })}
