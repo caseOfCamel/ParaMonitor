@@ -227,6 +227,11 @@ upload. In local demo mode (no Firebase), cases are read from localStorage
   While CPAP is on, the panel has pressure steps (±2.5) and Remove, recorded as `cpap_pressure`
   and `cpap_off` for the titration check.
 - `Debrief.tsx`: critical items, missed, hit, Directive checks, timeline and teaching points.
+- `report.ts` + `reportPdf.ts`: "Save this debrief" downloads a PDF (jsPDF, loaded only on
+  click) and a CSV, both made on the device. They hold the student's optional name (kept in
+  localStorage `paramonitor:solo:name`), date, case number and title, critical/missed/hit,
+  Directive check parts and the timeline. No dispatch text, no debrief questions, no scores.
+  CSV rows repeat student, date and case so a group's files paste into one sheet.
 - `privateReplay.test.ts`: plays each real case's model run through the solo engine, with every
   Directive check sent through the form, and expects the same patient states, nothing missed
   and every check correct. Skipped when the private cases folder isn't there.

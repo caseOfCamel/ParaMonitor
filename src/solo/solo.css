@@ -510,3 +510,24 @@ button.small {
   margin-top: 18px;
   flex-wrap: wrap;
 }
+
+/* save the debrief */
+.db-report-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.db-report-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.db-report-row input {
+  width: 220px;
+}
+.db-error {
+  color: #ff8a8a;
+}
