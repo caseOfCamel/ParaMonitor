@@ -1,24 +1,63 @@
 import { useMemo, useState } from 'react';
-import { CATEGORIES, DOMAINS } from '../cases/catalog';
+import { ACTIONS, ASSESSMENTS, CATEGORIES, DOMAINS, QUESTIONS, type ActionId } from '../cases/catalog';
 import { buildDebrief } from '../cases/debrief';
-import { fmtSec } from '../cases/runView';
-import type { RunEvent, TargetResult } from '../cases/types';
+import type { ItemId } from '../cases/directives';
+import { fmtSec, resolveCase } from '../cases/runView';
+import type { DirectiveAttempt, RunEvent, TargetResult } from '../cases/types';
 import { navigate } from '../nav';
 import { APP_VERSION } from '../shared/appVersion';
 import { buildCsv, buildReport, reportFileName, saveFile, stamp, type ReportInput } from './report';
 import type { Attempt } from './SoloPage';
-import { timelineRows } from './timeline';
+import { describeRunEvent } from './timeline';
+import { DirectiveCheck } from './DirectiveCheck';
+import { SOLO_ITEMS } from './directiveForm';
+import { changedTargets, fixLog, hasFixes, linkedEvent, unplaced, type Fix, type Fixes } from './exam/fixes';
+import { intentLabel } from './exam/labels';
 
 /** The name a student types for their reports, kept on this device only. */
 const NAME_KEY = 'paramonitor:solo:name';
 
-function TargetRow({ r }: { r: TargetResult }) {
+/** Steps a student can pick in "I meant…". Analyze and Shock are monitor buttons, so they're left out. */
+const MEANT_GROUPS: [string, [string, string][]][] = [
+  ['Ask', Object.entries(QUESTIONS).map(([id, l]) => [`ask:${id}`, l])],
+  ['Check', Object.entries(ASSESSMENTS).map(([id, l]) => [`assess:${id}`, l])],
+  ['Do', (Object.entries(ACTIONS) as [ActionId, string][]).filter(([id]) => id !== 'analyze' && id !== 'shock').map(([id, l]) => [`do:${id}`, l])],
+  ['Medications and directives', SOLO_ITEMS.map((id) => [`give:${id}`, intentLabel(`give:${id}`)])],
+];
+
+function MeantPicker({ onPick }: { onPick: (key: string) => void }) {
+  return (
+    <select className="db-meant" value="" aria-label="I meant" onChange={(e) => e.target.value && onPick(e.target.value)}>
+      <option value="">I meant…</option>
+      {MEANT_GROUPS.map(([group, opts]) => (
+        <optgroup key={group} label={group}>
+          {opts.map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
+  );
+}
+
+const REASON: Record<string, string> = {
+  none: 'not understood',
+  dismissed: 'you picked Neither',
+  negated: 'a “don’t” line, not acted on',
+  close: '“Did you mean” left unanswered',
+  removed: 'match removed',
+};
+
+function TargetRow({ r, tag }: { r: TargetResult; tag?: string }) {
   return (
     <li className={`db-target ${r.status} ${r.critical ? 'critical' : ''}`}>
       <span className="db-mark">{r.status === 'hit' ? '✓' : '✗'}</span>
       <span className="db-label">
         {r.critical && r.status === 'missed' && <b className="db-crit">Critical </b>}
         {r.label}: <span className="db-detail">{r.detail}</span>
+        {tag && <span className="db-tag">{tag}</span>}
       </span>
       <span className="db-domain">{DOMAINS[r.domain]}</span>
     </li>
@@ -27,12 +66,37 @@ function TargetRow({ r }: { r: TargetResult }) {
 
 export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt; events: RunEvent[]; onRetry: () => void; onPick: () => void }) {
   const { file, variation, hints, exam } = attempt;
-  const d = useMemo(() => buildDebrief(file, events, variation), [file, events, variation]);
+  // Exam mode fixes made in this debrief; they change scoring only, never the run itself
+  const [fixes, setFixes] = useState<Fixes>({});
+  const [giving, setGiving] = useState<{ i: number; item: ItemId } | null>(null);
+  const log = useMemo(() => fixLog(events, fixes), [events, fixes]);
+  const d0 = useMemo(() => buildDebrief(file, events, variation), [file, events, variation]);
+  const d = useMemo(() => (hasFixes(fixes) ? buildDebrief(file, log.events, variation) : d0), [file, log, variation, fixes, d0]);
+  const tags = useMemo(() => changedTargets(d0, d), [d0, d]);
+  const patient = useMemo(() => resolveCase(file, variation).patient, [file, variation]);
+  const lines = exam ? unplaced(events, fixes) : [];
+  const setFix = (i: number, f: Fix | null) =>
+    setFixes((all) => {
+      const next = { ...all };
+      if (f) next[i] = { ...next[i], ...f };
+      else delete next[i];
+      return next;
+    });
+  const pickMeant = (i: number, key: string) => {
+    if (key.startsWith('give:')) setGiving({ i, item: key.slice(5) as ItemId });
+    else setFix(i, { meant: key, check: undefined });
+  };
+  const gave = (i: number, check: DirectiveAttempt) => {
+    setFix(i, { meant: `give:${check.item}`, check });
+    setGiving(null);
+  };
+  // which Directive check rows were filled in after the run (rows follow the log's order)
+  const lateRows = log.events.flatMap((e) => (e.kind === 'directive' ? [!!e.late] : []));
   const [date] = useState(() => new Date());
   const [student, setStudent] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const input = (): ReportInput => ({ file, variation, hints, exam, events, debrief: d, student, date, appVersion: APP_VERSION });
+  const input = (): ReportInput => ({ file, variation, hints, exam, events: log.events, debrief: d, tags, student, date, appVersion: APP_VERSION });
 
   const pdf = async () => {
     setBusy(true);
@@ -74,13 +138,50 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
           </section>
         )}
 
+        {lines.length > 0 && (
+          <section className="db-unplaced">
+            <h3>Not understood ({lines.length})</h3>
+            <p className="db-none">Pick what you meant. It counts at the time you said it and is tagged “fixed after the run”. The patient’s course during the run stays as it was.</p>
+            <ul className="db-list">
+              {lines.map((i) => {
+                const ev = events[i];
+                if (ev.kind !== 'said') return null;
+                const f = fixes[i];
+                return (
+                  <li key={i} className="db-line">
+                    <div className="db-line-row">
+                      <span className="sr-t">{fmtSec(ev.t)}</span>
+                      <span className="db-said">“{ev.text}”</span>
+                      <em className="db-reason">{REASON[f?.removed ? 'removed' : ev.outcome]}</em>
+                      {f?.meant ? (
+                        <>
+                          <span>
+                            → <b>{intentLabel(f.meant)}</b>
+                          </span>
+                          <span className="db-tag">fixed after the run</span>
+                          <button className="small ghost" onClick={() => setFix(i, { meant: undefined, check: undefined })}>
+                            Undo
+                          </button>
+                        </>
+                      ) : (
+                        <MeantPicker onPick={(key) => pickMeant(i, key)} />
+                      )}
+                    </div>
+                    {giving?.i === i && <DirectiveCheck key={giving.item} item={giving.item} patient={patient} onSubmit={(c) => gave(i, c)} onCancel={() => setGiving(null)} afterRun />}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
         <section>
           <h3>Missed ({missed.length})</h3>
-          {missed.length ? <ul className="db-list">{missed.map((r) => <TargetRow key={r.id} r={r} />)}</ul> : <p className="db-none">Nothing missed.</p>}
+          {missed.length ? <ul className="db-list">{missed.map((r) => <TargetRow key={r.id} r={r} tag={tags[r.id]} />)}</ul> : <p className="db-none">Nothing missed.</p>}
         </section>
         <section>
           <h3>Hit ({hit.length})</h3>
-          {hit.length ? <ul className="db-list">{hit.map((r) => <TargetRow key={r.id} r={r} />)}</ul> : <p className="db-none">None yet.</p>}
+          {hit.length ? <ul className="db-list">{hit.map((r) => <TargetRow key={r.id} r={r} tag={tags[r.id]} />)}</ul> : <p className="db-none">None yet.</p>}
         </section>
 
         {d.directives.length > 0 && (
@@ -100,6 +201,7 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
                     <b>
                       <span className="sr-t">{fmtSec(row.t)}</span> {row.label} {row.given ? 'given' : 'withheld'}
                     </b>
+                    {lateRows[i] && <span className="db-tag">fixed after the run</span>}
                     <ul>
                       {parts.map(([name, p]) =>
                         p ? (
@@ -118,15 +220,32 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
         )}
 
         <details className="db-timeline">
-          <summary>Timeline ({events.length} events)</summary>
+          <summary>Timeline ({log.events.length} events)</summary>
+          {exam && <p className="db-none">If a line was matched to the wrong step, tap “Not what I meant”. That step stops counting, and you can pick what you meant under Not understood.</p>}
           <table>
             <tbody>
-              {timelineRows(events, file).map((r, i) => (
-                <tr key={i}>
-                  <td>{r.time}</td>
-                  <td>{r.text}</td>
-                </tr>
-              ))}
+              {log.events.map((e, k) => {
+                const i = log.origin[k];
+                const canRemove = exam && i != null && linkedEvent(events, i) != null;
+                return (
+                  <tr key={k} className={e.kind === 'said' ? 'db-you' : undefined}>
+                    <td>{fmtSec(e.t)}</td>
+                    <td>
+                      {describeRunEvent(e, file)}
+                      {canRemove &&
+                        (fixes[i]?.removed ? (
+                          <button className="small ghost" onClick={() => setFix(i, null)}>
+                            Undo
+                          </button>
+                        ) : (
+                          <button className="small ghost" onClick={() => setFix(i, { removed: true })}>
+                            Not what I meant
+                          </button>
+                        ))}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </details>

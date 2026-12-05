@@ -17,6 +17,11 @@ export const PROMPT_LABELS: Record<string, string> = {
 };
 
 export function describeRunEvent(ev: RunEvent, file: CaseFile): string {
+  const late = 'late' in ev && ev.late ? ' (added after the run)' : '';
+  return describe(ev, file) + late;
+}
+
+function describe(ev: RunEvent, file: CaseFile): string {
   switch (ev.kind) {
     case 'do':
       return ACTIONS[ev.id] + (ev.value != null ? ` (${ev.value})` : '');
@@ -34,8 +39,9 @@ export function describeRunEvent(ev: RunEvent, file: CaseFile): string {
       return `${ITEMS[ev.check.item].label} ${ev.check.give ? 'given' : 'withheld'} (Directive check)`;
     case 'said': {
       const what =
-        ev.outcome === 'sure' || ev.outcome === 'chosen' ? ` → ${ev.intents.map(intentLabel).join(', ')}` : ev.outcome === 'close' ? ' (asked: did you mean…)' : ev.outcome === 'dismissed' ? ' (neither)' : ev.outcome === 'negated' ? ' (not acted on)' : ' (not understood)';
-      return `You: "${ev.text}"${ev.outcome === 'chosen' ? ' (picked from did you mean)' : ''}${what}`;
+        ev.outcome === 'sure' || ev.outcome === 'chosen' ? ` → ${intentLabel(ev.intents[0])}` : ev.outcome === 'close' ? ' (asked: did you mean…)' : ev.outcome === 'dismissed' ? ' (neither)' : ev.outcome === 'negated' ? ' (not acted on)' : ' (not understood)';
+      const fix = [ev.fix?.removed ? 'not what I meant, removed after the run' : '', ev.fix?.meant ? `I meant: ${intentLabel(ev.fix.meant)}, fixed after the run` : ''].filter(Boolean);
+      return `You: "${ev.text}"${ev.outcome === 'chosen' ? ' (picked from did you mean)' : ''}${what}${fix.length ? ` [${fix.join('; ')}]` : ''}`;
     }
     case 'end':
       return 'Scenario ended';

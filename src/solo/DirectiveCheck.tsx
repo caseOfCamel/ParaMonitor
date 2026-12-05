@@ -27,7 +27,20 @@ const HOW: [How, string][] = [
  * The Directive check a solo student fills in before giving (or withholding) a directive drug or
  * procedure. It never says whether an answer is right: that's for the debrief.
  */
-export function DirectiveCheck({ item, patient, onSubmit, onCancel }: { item: ItemId; patient: Patient; onSubmit: (a: DirectiveAttempt) => void; onCancel: () => void }) {
+export function DirectiveCheck({
+  item,
+  patient,
+  onSubmit,
+  onCancel,
+  afterRun,
+}: {
+  item: ItemId;
+  patient: Patient;
+  onSubmit: (a: DirectiveAttempt) => void;
+  onCancel: () => void;
+  /** Filled in from the debrief, as an "I meant…" fix. */
+  afterRun?: boolean;
+}) {
   const it = ITEMS[item];
   const [f, setF] = useState<DirectiveForm>(() => emptyForm(item));
   const set = (patch: Partial<DirectiveForm>) => setF((x) => ({ ...x, ...patch }));
@@ -61,7 +74,11 @@ export function DirectiveCheck({ item, patient, onSubmit, onCancel }: { item: It
           Cancel
         </button>
       </div>
-      <p className="sr-note">The clock keeps running. Ask and examine first: a contraindication only counts as ruled out if you checked for it.</p>
+      <p className="sr-note">
+        {afterRun
+          ? 'Fill this in as you would have at the time. A contraindication only counts as ruled out if you checked for it before that line.'
+          : 'The clock keeps running. Ask and examine first: a contraindication only counts as ruled out if you checked for it.'}
+      </p>
 
       <fieldset>
         <legend>1. Indication</legend>

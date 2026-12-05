@@ -18,6 +18,8 @@ export interface ReportInput {
   exam?: boolean;
   events: RunEvent[];
   debrief: Debrief;
+  /** Exam mode: targets changed by a debrief fix, target id → tag ("fixed after the run"). */
+  tags?: Record<string, string>;
   /** The student's name, as they typed it (may be empty). */
   student: string;
   date: Date;
@@ -69,6 +71,7 @@ const variationLabel = (file: CaseFile, variation: string | null) => (variation 
 
 export function buildReport(r: ReportInput): ReportModel {
   const { file, debrief: d } = r;
+  const tag = (id: string) => (r.tags?.[id] ? ` · ${r.tags[id]}` : '');
   const missed = d.targets.filter((t) => t.status === 'missed');
   const hit = d.targets.filter((t) => t.status === 'hit');
   const v = variationLabel(file, r.variation);
@@ -84,17 +87,18 @@ export function buildReport(r: ReportInput): ReportModel {
   if (d.critical.length) sections.push({ title: 'Critical', lines: d.critical.map((c) => ({ text: c, bad: true })) });
   sections.push({
     title: `Missed (${missed.length})`,
-    lines: missed.length ? missed.map((t) => ({ mark: t.critical ? 'Critical' : 'Missed', text: t.label, note: `${t.detail} · ${DOMAINS[t.domain]}`, bad: true })) : [{ text: 'Nothing missed.' }],
+    lines: missed.length ? missed.map((t) => ({ mark: t.critical ? 'Critical' : 'Missed', text: t.label, note: `${t.detail} · ${DOMAINS[t.domain]}${tag(t.id)}`, bad: true })) : [{ text: 'Nothing missed.' }],
   });
   sections.push({
     title: `Hit (${hit.length})`,
-    lines: hit.length ? hit.map((t) => ({ mark: 'Hit', text: t.label, note: `${t.detail} · ${DOMAINS[t.domain]}` })) : [{ text: 'None.' }],
+    lines: hit.length ? hit.map((t) => ({ mark: 'Hit', text: t.label, note: `${t.detail} · ${DOMAINS[t.domain]}${tag(t.id)}` })) : [{ text: 'None.' }],
   });
+  const lateRows = r.events.flatMap((e) => (e.kind === 'directive' ? [!!e.late] : []));
   if (d.directives.length) {
     sections.push({
       title: 'Directive checks',
-      lines: d.directives.flatMap((row) => [
-        { text: `${fmtSec(row.t)} ${row.label} ${row.given ? 'given' : 'withheld'}`, bad: !!row.critical },
+      lines: d.directives.flatMap((row, i) => [
+        { text: `${fmtSec(row.t)} ${row.label} ${row.given ? 'given' : 'withheld'}`, note: lateRows[i] ? 'fixed after the run' : undefined, bad: !!row.critical },
         ...directiveParts(row).map((p) => ({ mark: p.ok ? 'OK' : 'Missed', text: p.name, note: p.notes.join('; ') || undefined, bad: !p.ok })),
       ]),
     });
@@ -117,12 +121,14 @@ export function buildCsv(r: ReportInput): string {
   const { file, debrief: d } = r;
   const base = [r.student.trim(), stamp(r.date), `${file.id} ${file.title}`, variationLabel(file, r.variation) ?? '', r.exam ? 'exam' : 'practice', r.hints ? 'on' : 'off'];
   const rows: string[][] = [];
+  const tag = (id: string) => (r.tags?.[id] ? ` · ${r.tags[id]}` : '');
+  const lateRows = r.events.flatMap((e) => (e.kind === 'directive' ? [!!e.late] : []));
   const order = (s: string) => (s === 'missed' ? 0 : 1);
   for (const t of [...d.targets].sort((a, b) => order(a.status) - order(b.status))) {
-    rows.push([...base, 'target', '', t.label, t.status === 'missed' ? (t.critical ? 'missed (critical)' : 'missed') : 'hit', `${t.detail} · ${DOMAINS[t.domain]}`]);
+    rows.push([...base, 'target', '', t.label, t.status === 'missed' ? (t.critical ? 'missed (critical)' : 'missed') : 'hit', `${t.detail} · ${DOMAINS[t.domain]}${tag(t.id)}`]);
   }
-  for (const row of d.directives) {
-    const what = `${row.label} ${row.given ? 'given' : 'withheld'}`;
+  for (const [i, row] of d.directives.entries()) {
+    const what = `${row.label} ${row.given ? 'given' : 'withheld'}${lateRows[i] ? ' (fixed after the run)' : ''}`;
     if (row.critical) rows.push([...base, 'directive', fmtSec(row.t), what, 'critical', row.critical]);
     for (const p of directiveParts(row)) rows.push([...base, 'directive', fmtSec(row.t), `${what}: ${p.name}`, p.ok ? 'ok' : 'missed', p.notes.join('; ')]);
   }
