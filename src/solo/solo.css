@@ -735,3 +735,37 @@ button.small {
   font-family: ui-monospace, monospace;
   font-size: 12px;
 }
+
+/* ---------- solo tips ---------- */
+.st-panel {
+  width: min(560px, 100%);
+}
+.st-list {
+  gap: 9px !important;
+}
+.st-list li {
+  line-height: 1.4;
+}
+.st-phrases {
+  margin: 0 0 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.st-phrases summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.st-group h4 {
+  margin: 10px 0 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.st-group p,
+.st-more {
+  margin: 0;
+  font-size: 13px;
+}
+.st-more {
+  margin-top: 10px;
+  color: var(--muted);
+}

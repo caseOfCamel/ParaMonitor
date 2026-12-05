@@ -20,6 +20,7 @@ import { attemptSummary, SOLO_DIRECTIVES } from './directiveForm';
 import { dueHint, SENSOR_ACTIONS, SoloEngine, type Message, type Transition } from './engine';
 import type { Attempt } from './SoloPage';
 import { SOLO_CODE, SoloRoom } from './soloRoom';
+import { SoloTips } from './SoloTips';
 import { fromMonitorEvent } from './timeline';
 
 const decisionFor = (r: RhythmId) => (rhythmAdvisory(r) === 'shock' ? 'shock' : 'noShock');
@@ -71,6 +72,7 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
   const [cpr, setCpr] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [showTips, setShowTips] = useState(false);
   /** The item whose Directive check is open. */
   const [dirItem, setDirItem] = useState<ItemId | null>(null);
   /** CPAP pressure while CPAP is on. */
@@ -328,6 +330,9 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
         {exam && <span className="sr-badge">Exam mode</span>}
         {hints && <span className="sr-badge">Hints on</span>}
         <button onClick={view.actions.toggleMute}>{view.muted ? 'Unmute' : 'Mute'}</button>
+        <button onClick={() => setShowTips(true)} title="Tips (the clock keeps running)">
+          Tips
+        </button>
         {started &&
           (confirmEnd ? (
             <>
@@ -491,6 +496,7 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
           )}
         </aside>
       </div>
+      {showTips && <SoloTips onClose={() => setShowTips(false)} />}
     </div>
   );
 }

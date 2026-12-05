@@ -132,3 +132,15 @@ describe('v2.1 phrases (Charles, 5 Dec)', () => {
     expect(sure('check airway, breathing, rapid body survey then shock assessment')).toEqual(['assess:airway', 'assess:breathing', 'assess:life_threats', 'assess:shock']);
   });
 });
+
+describe('solo tips phrase list', () => {
+  it('lists only phrases the app acts on', async () => {
+    const { PHRASE_GROUPS } = await import('../SoloTips');
+    for (const [, phrases] of PHRASE_GROUPS)
+      for (const p of phrases)
+        for (const alt of p.replace(/\s*\(.*\)$/, '').split(' / ')) {
+          const m = matchLine(alt);
+          expect(m.every((x) => x.outcome === 'sure'), `${alt}: ${m.map((x) => x.outcome + ' ' + x.intents.join('|')).join(', ')}`).toBe(true);
+        }
+  });
+});
