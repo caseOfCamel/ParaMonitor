@@ -104,7 +104,7 @@ export function LabScenarios({ course, loaded, stateLabel, onLoad, onUnload }: P
 function LockedCard({ course }: { course: Exclude<Course, { status: 'ready' }> }) {
   const busy = course.status === 'loading';
   return (
-    <Collapsible title="Lab Scenarios" defaultOpen={course.status === 'error'} summary={<span className="muted">{busy ? 'Opening…' : 'Needs school sign-in'}</span>}>
+    <Collapsible title="Lab Scenarios" defaultOpen summary={<span className="muted">{busy ? 'Opening…' : 'Needs school sign-in'}</span>}>
       <div className="lab-unlock">
         {course.status === 'error' ? (
           <p className="pending-note">{course.message}</p>
