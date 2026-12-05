@@ -10,6 +10,7 @@ import { buildCsv, buildReport, reportFileName, saveFile, stamp, timesText, type
 import type { Attempt } from './SoloPage';
 import { describeRunEvent } from './timeline';
 import { DirectiveRecall } from './DirectiveRecall';
+import { applyMarks, compareRows, type MarkPart } from './compare';
 import { SOLO_ITEMS } from './directiveForm';
 import { changedTargets, fixLog, hasFixes, instructorCopy, linkedEvent, unplaced, type Fix, type Fixes } from './exam/fixes';
 import { intentLabel } from './exam/labels';
@@ -103,11 +104,20 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
   };
   // which Directive check rows were filled in after the run (rows follow the log's order)
   const lateRows = log.events.flatMap((e) => (e.kind === 'directive' ? [!!e.late] : []));
+  const attempts = log.events.flatMap((e) => (e.kind === 'directive' ? [e.check] : []));
+  // "Compare with the directive": parts the student marked right themselves, per row
+  const [marks, setMarks] = useState<Record<number, MarkPart[]>>({});
+  const toggleMark = (i: number, p: MarkPart) =>
+    setMarks((m) => {
+      const cur = m[i] ?? [];
+      return { ...m, [i]: cur.includes(p) ? cur.filter((x) => x !== p) : [...cur, p] };
+    });
+  const shownRows = d.directives.map((row, i) => applyMarks(row, marks[i]));
   const [date] = useState(() => new Date());
   const [student, setStudent] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const input = (): ReportInput => ({ file, variation, hints, exam, events: log.events, debrief: d, tags, student, date, appVersion: APP_VERSION });
+  const input = (): ReportInput => ({ file, variation, hints, exam, events: log.events, debrief: { ...d, directives: shownRows }, tags, student, date, appVersion: APP_VERSION });
 
   const pdf = async () => {
     setBusy(true);
@@ -210,7 +220,7 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
           <section>
             <h3>Directive checks</h3>
             <ul className="db-list">
-              {d.directives.map((row, i) => {
+              {shownRows.map((row, i) => {
                 const parts = [
                   ['Decision', row.decision],
                   ['Indication', row.indication],
@@ -234,6 +244,36 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
                         ) : null,
                       )}
                     </ul>
+                    {attempts[i] && (
+                      <details className="db-compare">
+                        <summary>Compare with the directive</summary>
+                        <table>
+                          <thead>
+                            <tr>
+                              <th />
+                              <th>You</th>
+                              <th>Directive</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {compareRows(attempts[i]).map((r) => (
+                              <tr key={r.part}>
+                                <th>
+                                  {r.title}
+                                  {!d.directives[i][r.part].ok && (
+                                    <label className="db-selfmark">
+                                      <input type="checkbox" checked={!!marks[i]?.includes(r.part)} onChange={() => toggleMark(i, r.part)} /> I had this right
+                                    </label>
+                                  )}
+                                </th>
+                                <td>{r.you.map((x, k) => <div key={k}>{x}</div>)}</td>
+                                <td>{r.directive.map((x, k) => <div key={k}>{x}</div>)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </details>
+                    )}
                   </li>
                 );
               })}

@@ -21,7 +21,7 @@ export const markTipsSeen = () => {
 
 /** Ways of saying things the app knows, grouped like a call. Examples, not a script. */
 export const PHRASE_GROUPS: [string, string[]][] = [
-  ['Arriving and the primary', ['Scene safe, BSI', 'Introduce myself', 'Check LOA / AVPU', 'Check the airway', 'Check breathing', 'Check a radial pulse', 'Skin colour, temp and condition', 'Shock assessment (cap refill and skin)', 'Rapid body survey / check for life threats']],
+  ['Arriving and the primary', ['Scene safe, BSI', 'Any bystanders?', 'Introduce myself', 'Check LOA / AVPU', 'Check the airway', 'Check breathing', 'Check a radial pulse', 'Skin colour, temp and condition', 'Shock assessment (cap refill and skin)', 'Rapid body survey / check for life threats']],
   ['Secondary', ['Head-to-toe', 'Auscultate the chest', 'Check pupils', 'GCS', 'CSM', 'Blood glucose', 'Look at the wound', 'Gag reflex']],
   ['History', ['What’s the problem today?', 'When did it start?', 'What makes it better or worse?', 'Pain out of 10?', 'Any allergies?', 'What medications do you take?', 'Past medical history?', 'When did you last eat?', 'What happened before this?']],
   ['Monitor', ['Pads on', '3-lead', 'SpO2', 'BP', 'EtCO2', 'Temp']],

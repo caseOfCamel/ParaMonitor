@@ -9,6 +9,7 @@
 const TERMS: [RegExp, string][] = [
   // safety call-outs are not actions
   [/\b(i'?m|you'?re|we'?re|everybody'?s|everyone'?s|all|everyone|everybody|stand) clear\b/g, ' '],
+  [/\b(bystanders?|witness(es)?|onlookers?|any ?one (else )?(here|around|on scene|with (him|her|them|the patient))|any ?body (else )?(here|around|with (him|her|them))|who('s| is| else is) (here|around|on scene|with (him|her|them|the patient)))\b/g, ' bystander '],
   // a shock assessment (cap refill and skin) is an exam step, never the AED's Shock or a CSM
   [/\b(cap(illary)? refill,? (and|&) skin( colou?r| temp(erature)?| condition)*|skin( colou?r| temp(erature)?| condition)*,? (and|&) cap(illary)? refill)\b/g, ' shockassess '],
   [/\b(shock (assessment|assess|check|exam|signs|survey)|(assess|assessing|check|checking|look|looking) for (signs of )?shock|signs (and symptoms )?of shock|(in|into) shock|perfusion (check|assessment|status)|(assess|assessing|check|checking) (the )?perfusion)\b/g, ' shockassess '],
@@ -22,6 +23,8 @@ const TERMS: [RegExp, string][] = [
   [/\b(lights and sirens|code 4|emergent(ly)?|priority 4|urgent(ly)?|rapid(ly)?|asap)\b/g, ' urgent '],
   [/\b(last (menstrual )?period|lmp|menstrual|pregnant|pregnancy|expecting)\b/g, ' pregnancy '],
   [/\b(every ?day|daily|regularly|on a regular basis)\b/g, ' daily '],
+  // "last" with anything about eating or drinking is the last oral intake, not a last dose
+  [/\blast\b[a-z' ]{0,30}?\b(eat|ate|eaten|eating|drink|drank|drunk|drinking|food|meal|consume|consumed|consuming|oral|intake|snack)\b|\b(ate|eaten|drank|consumed) last\b/g, ' lastoral '],
   [/\b(last time you took|last took|last dose|last used)\b/g, ' lastdose '],
   [/\b(sweaty|diaphoretic|clammy|pale|pallor|cyanotic|cyanosis|mottled|flushed|grey|gray|ashen)\b/g, ' skinsign '],
   [/\b(radial|carotid|brachial|femoral|pedal)( pulse)?\b/g, ' pulse '],

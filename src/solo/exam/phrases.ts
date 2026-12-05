@@ -53,6 +53,7 @@ export const PHRASES: Partial<Record<IntentKey, string[]>> = {
   'do:notify': ['notify the hospital', 'patch to the hospital', 'call ahead to the ER', 'give a report to the receiving', 'pre alert the trauma team', 'radio the base hospital', 'patch', 'call the hospital', 'heads up to the hospital'],
   // ---------- exam ----------
   'assess:scene': ['scene safety', 'is the scene safe', 'BSI', 'scene size up', 'gloves on', 'look around the scene', 'any hazards', 'mechanism of injury', 'how many patients', 'PPE', 'what do I see when I arrive'],
+  'assess:bystanders': ['bystanders', 'any bystanders', 'is anyone else here', 'who is here with the patient', 'any witnesses', 'who is on scene', 'is anyone with him'],
   'assess:loa': ['level of consciousness', 'LOA', 'AVPU', 'is he alert', 'is she responsive', 'check responsiveness', 'are you okay can you hear me', 'oriented times 4', 'is he awake', 'mental status', 'tap and shout', 'does she respond to voice'],
   'assess:gcs': ['GCS', 'glasgow coma scale', 'what is his GCS', 'eyes verbal motor', 'calculate GCS'],
   'assess:airway': ['check the airway', 'airway', 'is the airway clear', 'look in the mouth', 'is the airway patent', 'open the mouth and look', 'anything in the mouth', 'is he talking in full sentences', 'look at the airway', 'check for an obstruction', 'is the airway open'],
@@ -80,7 +81,7 @@ export const PHRASES: Partial<Record<IntentKey, string[]>> = {
   'ask:allergies': ['allergies', 'do you have any allergies', 'allergic to anything', 'any drug allergies', 'are you allergic to any medications', 'NKDA'],
   'ask:medications': ['medications', 'what medications do you take', 'do you take any meds', 'are you on any medications', 'any prescriptions', 'what pills do you take', 'medication list', 'do you have your meds with you', 'what do you take daily', 'what do you take every day'],
   'ask:pmhx': ['past medical history', 'any medical history', 'medical conditions', 'any health problems', 'do you have asthma', 'history of heart problems', 'have you been diagnosed with anything', 'PMHx', 'previous illnesses', 'does she have any conditions', 'asthma or COPD', 'heart problems', 'lung problems', 'diabetes'],
-  'ask:last_oral': ['last oral intake', 'when did you last eat', 'last meal', 'when did you last have anything to eat or drink', 'have you eaten today', 'last thing you ate'],
+  'ask:last_oral': ['last oral intake', 'when did you last eat', 'last meal', 'when did you last have anything to eat or drink', 'have you eaten today', 'last thing you ate', 'last oral', 'last eaten', 'anything to eat or drink'],
   'ask:events': ['events leading up', 'what happened', 'what were you doing before this', 'how did this happen', 'tell me what happened', 'what led up to this', 'did you fall', 'what happened before'],
   'ask:last_dose': ['when was your last dose', 'when did you last take it', 'last dose', 'when did you last take your medication', 'have you taken anything for it today', 'when did you last use your puffer', 'how long ago did you take it', 'last time you took it'],
   'ask:prior_nsaid': ['have you taken ibuprofen before', 'ever had advil before', 'have you taken an NSAID before', 'have you had anti-inflammatories before', 'any reaction to ibuprofen in the past', 'tolerated ibuprofen before'],

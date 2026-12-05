@@ -72,6 +72,8 @@ export type ActionId = keyof typeof ACTIONS;
 /** Exam steps. Each reveals the case's finding for that area. */
 export const ASSESSMENTS = {
   scene: 'Scene size-up',
+  /** Who else is on scene. Says who they are, never what they know: that comes from asking. */
+  bystanders: 'Bystanders on scene',
   loa: 'LOA / AVPU',
   gcs: 'GCS',
   airway: 'Airway',

@@ -340,6 +340,8 @@ export interface RecallForm {
   route: DirectiveForm['route'];
   dose: string;
   unit: DirectiveForm['unit'];
+  /** Typed answers the app couldn't place: kept as written, never refused. */
+  words: { indication: string; conditions: string[]; contras: string[] };
 }
 
 export function emptyRecall(item: ItemId): RecallForm {
@@ -355,6 +357,7 @@ export function emptyRecall(item: ItemId): RecallForm {
     route: single && single.routes.length === 1 ? single.routes[0] : '',
     dose: '',
     unit: unitsFor(item)[0] ?? 'mg',
+    words: { indication: '', conditions: [], contras: [] },
   };
 }
 
@@ -372,7 +375,7 @@ export function drugBox(item: ItemId): { id: string; label: string }[] {
 /** What still blocks submitting: the indication, the decision, and for a give the drug, route and dose. */
 export function recallMissing(item: ItemId, f: RecallForm): string[] {
   const out: string[] = [];
-  if (f.indication == null) out.push('indication');
+  if (f.indication == null && !f.words.indication) out.push('indication');
   if (f.give == null) out.push('decision');
   if (f.give) {
     if (!f.formulation) out.push(ITEMS[item].type === 'drug' ? 'drug' : 'equipment');
@@ -406,9 +409,16 @@ export function recallToAttempt(item: ItemId, f: RecallForm): DirectiveAttempt {
   });
   const give = !!f.give;
   const dose = Number(f.dose);
+  const words = {
+    ...(f.indication == null && f.words.indication ? { indication: f.words.indication } : {}),
+    ...(f.words.conditions.length ? { conditions: f.words.conditions } : {}),
+    ...(f.words.contras.length ? { contraindications: f.words.contras } : {}),
+  };
   return {
     item,
-    indication: f.indication ?? 'none',
+    // words the app couldn't place aren't "not indicated": they're checked in the debrief
+    indication: f.indication ?? (f.words.indication ? 'unplaced' : 'none'),
+    ...(Object.keys(words).length ? { words } : {}),
     conditions,
     contraindications,
     give,

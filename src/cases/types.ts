@@ -27,6 +27,11 @@ export interface DirectiveAttempt {
   contraindications: { fact: FactId; present: boolean; how?: 'asked' | 'medlist' | 'exam' }[];
   /** The student's decision. */
   give: boolean;
+  /**
+   * Exam mode: what the student typed that the app couldn't place, kept as written. Never
+   * blocks the check; the student compares it with the directive in the debrief.
+   */
+  words?: { indication?: string; conditions?: string[]; contraindications?: string[] };
   /** The 5 rights. Required when give is true. Time is the event's own time. */
   rights?: {
     patient: boolean;

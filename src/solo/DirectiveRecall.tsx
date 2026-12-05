@@ -65,15 +65,15 @@ function UnclearList<K extends string>({ items, label, onPick, onDrop }: { items
       {items.map((u, i) => (
         <div key={`${u.text}-${i}`} className="ex-dym">
           <span>
-            “{u.text}”: {u.options.length ? 'did you mean' : 'not understood. Try other words.'}
+            “{u.text}”: kept as you wrote it{u.options.length ? '. Or did you mean' : ''}
           </span>
           {u.options.map((k) => (
             <button key={k} type="button" className="small" onClick={() => onPick(u, k)}>
               {label(k)}
             </button>
           ))}
-          <button type="button" className="small ghost" onClick={() => onDrop(u)}>
-            {u.options.length ? 'Neither' : 'OK'}
+          <button type="button" className="small ghost" onClick={() => onDrop(u)} aria-label={`Remove “${u.text}”`}>
+            ×
           </button>
         </div>
       ))}
@@ -113,22 +113,32 @@ export function DirectiveRecall({
     ref.current?.scrollIntoView({ block: 'start' });
   }, []);
 
+  // anything typed is accepted: what the app can't place is kept as written for the debrief
+  const words = (patch: Partial<RecallForm['words']>) => setF((x) => ({ ...x, words: { ...x.words, ...patch } }));
   const addIndication = (text: string) => {
     const r = matchIndication(item, text);
     if (r.outcome === 'sure') {
       set({ indication: r.keys[0] });
+      words({ indication: '' });
       setIndOptions(null);
-    } else setIndOptions({ text, keys: r.keys });
+    } else {
+      words({ indication: text });
+      setIndOptions({ text, keys: r.keys });
+    }
   };
   const addConditions = (text: string) => {
     const r = readConditions(text);
-    setF((x) => ({ ...x, conditions: mergeChips(x.conditions, r.chips) }));
+    setF((x) => ({ ...x, conditions: mergeChips(x.conditions, r.chips), words: { ...x.words, conditions: [...x.words.conditions, ...r.unclear.map((u) => u.text)] } }));
     setCondUnclear((u) => [...u, ...r.unclear]);
   };
   const addContras = (text: string) => {
     const r = readContras(text);
-    setF((x) => ({ ...x, contras: mergeChips(x.contras, r.chips) }));
+    setF((x) => ({ ...x, contras: mergeChips(x.contras, r.chips), words: { ...x.words, contras: [...x.words.contras, ...r.unclear.map((u) => u.text)] } }));
     setContraUnclear((u) => [...u, ...r.unclear]);
+  };
+  const without = (list: string[], text: string) => {
+    const i = list.indexOf(text);
+    return i < 0 ? list : [...list.slice(0, i), ...list.slice(i + 1)];
   };
 
   return (
@@ -154,16 +164,24 @@ export function DirectiveRecall({
       <p className="sr-note">
         {afterRun
           ? 'Fill this in as you would have at the time, from memory. A contraindication only counts as ruled out if you checked for it before that line.'
-          : 'From memory, in your own words. The clock keeps running. Anything you leave out counts as not checked.'}
+          : 'From memory, in your own words. Anything goes: what the app can’t place is kept as you wrote it, and you can compare it with the directive in the debrief. The clock keeps running.'}
       </p>
 
       <fieldset>
         <legend>1. Indication</legend>
-        {f.indication ? (
+        {f.indication || f.words.indication ? (
           <div className="dc-chips">
             <span className="dc-chip">
-              {indicationLabel(f.indication)}
-              <button type="button" className="dc-x" aria-label="Change the indication" onClick={() => set({ indication: null })}>
+              {f.indication ? indicationLabel(f.indication) : <>“{f.words.indication}” <em className="dc-own">your words</em></>}
+              <button
+                type="button"
+                className="dc-x"
+                aria-label="Change the indication"
+                onClick={() => {
+                  setF((x) => ({ ...x, indication: null, words: { ...x.words, indication: '' } }));
+                  setIndOptions(null);
+                }}
+              >
                 ×
               </button>
             </span>
@@ -171,18 +189,16 @@ export function DirectiveRecall({
         ) : (
           <Entry label="Indication" placeholder="Why, or “not indicated”" onAdd={addIndication} />
         )}
-        {indOptions && (
+        {indOptions && indOptions.keys.length > 0 && !f.indication && (
           <div className="ex-dym">
-            <span>
-              “{indOptions.text}”: {indOptions.keys.length ? 'did you mean' : 'not understood. Try other words.'}
-            </span>
+            <span>Kept as you wrote it. Or did you mean</span>
             {indOptions.keys.map((k) => (
               <button
                 key={k}
                 type="button"
                 className="small"
                 onClick={() => {
-                  set({ indication: k });
+                  setF((x) => ({ ...x, indication: k, words: { ...x.words, indication: '' } }));
                   setIndOptions(null);
                 }}
               >
@@ -190,7 +206,7 @@ export function DirectiveRecall({
               </button>
             ))}
             <button type="button" className="small ghost" onClick={() => setIndOptions(null)}>
-              {indOptions.keys.length ? 'Neither' : 'OK'}
+              Keep my words
             </button>
           </div>
         )}
@@ -203,10 +219,13 @@ export function DirectiveRecall({
           items={condUnclear}
           label={(k) => CONDITION_LABELS[k]}
           onPick={(u, k) => {
-            setF((x) => ({ ...x, conditions: mergeChips(x.conditions, [conditionChip(k, u.text)]) }));
+            setF((x) => ({ ...x, conditions: mergeChips(x.conditions, [conditionChip(k, u.text)]), words: { ...x.words, conditions: without(x.words.conditions, u.text) } }));
             setCondUnclear((l) => l.filter((y) => y !== u));
           }}
-          onDrop={(u) => setCondUnclear((l) => l.filter((y) => y !== u))}
+          onDrop={(u) => {
+            words({ conditions: without(f.words.conditions, u.text) });
+            setCondUnclear((l) => l.filter((y) => y !== u));
+          }}
         />
         {f.conditions.map((c) => (
           <div key={c.concept} className="dc-row">
@@ -239,10 +258,13 @@ export function DirectiveRecall({
           items={contraUnclear}
           label={contraLabel}
           onPick={(u, k) => {
-            setF((x) => ({ ...x, contras: mergeChips(x.contras, [contraChip(k, u.text)]) }));
+            setF((x) => ({ ...x, contras: mergeChips(x.contras, [contraChip(k, u.text)]), words: { ...x.words, contras: without(x.words.contras, u.text) } }));
             setContraUnclear((l) => l.filter((y) => y !== u));
           }}
-          onDrop={(u) => setContraUnclear((l) => l.filter((y) => y !== u))}
+          onDrop={(u) => {
+            words({ contras: without(f.words.contras, u.text) });
+            setContraUnclear((l) => l.filter((y) => y !== u));
+          }}
         />
         {f.contras.map((c) => (
           <div key={c.concept} className="dc-row">

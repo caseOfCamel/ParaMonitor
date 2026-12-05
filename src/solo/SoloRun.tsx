@@ -51,7 +51,7 @@ const GROUPS: { title: string; actions: ActionId[] }[] = [
 ];
 const SENSORS: ActionId[] = ['pads', 'leads', 'spo2_probe', 'bp_cuff', 'etco2_line', 'temp_probe'];
 const ACTION_LABEL: Partial<Record<ActionId, string>> = { introduce: 'Introduce yourself', backup: 'Call 911 / backup', pads: 'Apply defib pads', leads: 'Attach 3-lead ECG', spo2_probe: 'Attach SpO2 probe', bp_cuff: 'Put on BP cuff', etco2_line: 'Connect EtCO2', temp_probe: 'Attach temp probe' };
-const EXAM: AssessmentId[] = ['scene', 'loa', 'airway', 'breathing', 'pulse', 'skin', 'shock', 'life_threats', 'gcs', 'pupils', 'auscultate', 'head_to_toe', 'wound', 'csm', 'bgl', 'gag'];
+const EXAM: AssessmentId[] = ['scene', 'bystanders', 'loa', 'airway', 'breathing', 'pulse', 'skin', 'shock', 'life_threats', 'gcs', 'pupils', 'auscultate', 'head_to_toe', 'wound', 'csm', 'bgl', 'gag'];
 const HISTORY: QuestionId[] = Object.keys(QUESTIONS) as QuestionId[];
 
 /** Vitals each sensor lets the student read. */

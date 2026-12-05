@@ -114,6 +114,7 @@ export class SoloEngine {
     }
     // only what threatens life; the rest is for the head-to-toe
     if (id === 'life_threats') return of('life_threats') ?? 'No life threats found.';
+    if (id === 'bystanders') return of('bystanders') ?? 'No bystanders on scene.';
     const text = of(id);
     // the rate the student would count, from the vitals right now
     const extra = id === 'pulse' && hasPulse ? `Pulse ${Math.round(vitals.hr)}/min.` : id === 'breathing' && vitals.rr > 0 ? `Resp rate ${Math.round(vitals.rr)}/min.` : '';
