@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { ACTIONS, ASSESSMENTS, QUESTIONS } from '../../cases/catalog';
+import { SOLO_ITEMS } from '../directiveForm';
+import { evaluate } from './evaluate';
+import { matchLine, matchStep } from './match';
+import { splitLine, toClause } from './normalize';
+import { PHRASES, type IntentKey } from './phrases';
+
+describe('Exam mode clean-up', () => {
+  it('turns shorthand, brands and spellings into one word', () => {
+    expect(toClause('Put the pulse ox on').tokens).toEqual(['spo2']);
+    expect(toClause('8 puffs of Ventolin').tokens).toEqual(['salbutamol']);
+    expect(toClause('NRB at 15 L').tokens).toEqual(['nrb']);
+  });
+
+  it('reads numbers and units', () => {
+    expect(toClause('NRB at 15 L').value).toEqual({ value: 15, unit: 'L/min' });
+    expect(toClause('bump the CPAP to 7.5').value).toEqual({ value: 7.5 });
+    expect(toClause('salbutamol eight puffs').value).toEqual({ value: 8, unit: 'puffs' });
+    expect(toClause('attach the 3 lead').value).toBeUndefined();
+  });
+
+  it('spots negation', () => {
+    expect(toClause("don't give salbutamol").negated).toBe(true);
+    expect(toClause('hold off on the epi').negated).toBe(true);
+    expect(toClause('is he not breathing').negated).toBe(false);
+  });
+
+  it('splits on and, then and commas, but keeps set phrases whole', () => {
+    expect(splitLine('check airway and breathing, then NRB at 15')).toEqual(['check airway', 'breathing', 'NRB at 15']);
+    expect(splitLine('lights and sirens to the hospital')).toEqual(['lights and sirens to the hospital']);
+    expect(splitLine('check circulation, sensation and motor')).toEqual(['check circulation sensation and motor']);
+  });
+});
+
+describe('Exam mode matching', () => {
+  it('has phrases for every catalog step and every solo directive item', () => {
+    const want: IntentKey[] = [
+      ...Object.keys(ACTIONS).map((id) => `do:${id}` as IntentKey),
+      ...Object.keys(ASSESSMENTS).map((id) => `assess:${id}` as IntentKey),
+      ...Object.keys(QUESTIONS).map((id) => `ask:${id}` as IntentKey),
+      ...SOLO_ITEMS.map((id) => `give:${id}` as IntentKey),
+    ];
+    expect(want.filter((k) => !PHRASES[k]?.length)).toEqual([]);
+  });
+
+  it('acts on a clear line, and never on a negated one', () => {
+    expect(matchStep('apply a tourniquet to the thigh')).toMatchObject({ outcome: 'sure', intents: ['do:tourniquet'] });
+    expect(matchStep("don't give salbutamol")).toMatchObject({ outcome: 'none', reason: 'negated' });
+  });
+
+  it('asks when two steps are equally likely', () => {
+    const m = matchStep('what happened');
+    expect(m.outcome).toBe('close');
+    expect(m.intents).toEqual(expect.arrayContaining(['ask:chief_complaint', 'ask:events']));
+  });
+
+  it('runs each step of a line in order', () => {
+    expect(matchLine('pads on and start compressions').map((m) => m.intents[0])).toEqual(['do:pads', 'do:cpr_start']);
+  });
+
+  it('keeps the value with its step', () => {
+    expect(matchLine('NRB at 15 L')[0]).toMatchObject({ outcome: 'sure', intents: ['do:o2_nrb'], value: { value: 15, unit: 'L/min' } });
+  });
+});
+
+/**
+ * The accuracy targets from the plan. The held-out lines were written after tuning and are never
+ * used to change the bank or the cut-offs.
+ */
+describe.each(['tuning', 'holdout'] as const)('Exam mode accuracy (%s lines)', (set) => {
+  const e = evaluate(set);
+  it('acts on the right step for at least 85% (tuning) / 90% (held out)', () => {
+    expect(e.right / e.total).toBeGreaterThanOrEqual(set === 'holdout' ? 0.9 : 0.85);
+  });
+  it('acts on a wrong step for under 1%', () => {
+    expect(e.wrong / e.total).toBeLessThan(0.01);
+  });
+  it('sends under 10% to "Did you mean"', () => {
+    expect(e.close / e.total).toBeLessThan(0.1);
+  });
+  it('never acts on a line that means nothing, or on a negation', () => {
+    expect(e.noMatchActed).toBe(0);
+  });
+});

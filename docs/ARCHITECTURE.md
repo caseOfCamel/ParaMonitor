@@ -231,6 +231,20 @@ upload. In local demo mode (no Firebase), cases are read from localStorage
   Directive check sent through the form, and expects the same patient states, nothing missed
   and every check correct. Skipped when the private cases folder isn't there.
 
+**Exam mode matching** (`src/solo/exam`, no screen yet): turns a student's typed or spoken line
+into catalog steps, entirely on the device.
+
+- `normalize.ts`: clean-up (lower case, numbers, filler words), about 70 rules that turn shorthand,
+  brand names and multi-word terms into one token (pulse ox → `spo2`, Ventolin → `salbutamol`),
+  negation, values with units, and splitting a line into steps (keeping set phrases such as
+  "lights and sirens" whole).
+- `phrases.ts`: the phrase bank, ways of saying each of the 71 catalog steps and 7 directive items.
+- `match.ts`: weighted word overlap with every phrase, spelling correction, and the decision:
+  sure (act), close ("Did you mean", one or two steps) or none (not understood). Negated lines
+  never act. `TUNING` holds the cut-offs.
+- `testset.ts` + `evaluate.ts` + `exam.test.ts`: tuning lines, slips, lines that must not match,
+  multi-step lines, and held-out lines written after tuning. The tests hold the accuracy targets.
+
 ## 7. Lab scenarios on the instructor panel
 
 - The **Lab Scenarios** card unlocks with the same course code as solo practice (one localStorage key, `paramonitor:solo:code`, via `src/cases/loadCourse.ts`). Unlocking on either screen unlocks both on that device.
