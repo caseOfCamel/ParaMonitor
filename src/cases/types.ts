@@ -223,4 +223,9 @@ export interface Debrief {
   directives: DirectiveRow[];
   /** One line per critical item, for the top of the debrief. */
   critical: string[];
+  /**
+   * Targets about directive drugs or procedures, left unscored when the run had no way to do a
+   * Directive check (solo practice, until it has the Directive check screen).
+   */
+  notScored: TargetResult[];
 }

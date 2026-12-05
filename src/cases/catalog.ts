@@ -40,6 +40,7 @@ export const ACTIONS = {
   // airway and breathing
   position: 'Patient positioned',
   suction: 'Suction',
+  clear_fbao: 'Foreign body cleared from the airway',
   opa: 'OPA inserted',
   npa: 'NPA inserted',
   pocket_mask: 'Pocket mask ventilation',

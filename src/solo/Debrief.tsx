@@ -20,7 +20,8 @@ function TargetRow({ r }: { r: TargetResult }) {
 
 export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt; events: RunEvent[]; onRetry: () => void; onPick: () => void }) {
   const { file, variation, hints } = attempt;
-  const d = buildDebrief(file, events, variation);
+  // solo practice has no Directive check screen yet, so medication and airway-device steps aren't scored
+  const d = buildDebrief(file, events, variation, { directives: false });
   const missed = d.targets.filter((t) => t.status === 'missed');
   const hit = d.targets.filter((t) => t.status === 'hit');
   const v = variation ? file.variations?.find((x) => x.id === variation) : null;
@@ -55,6 +56,22 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
           <h3>Hit ({hit.length})</h3>
           {hit.length ? <ul className="db-list">{hit.map((r) => <TargetRow key={r.id} r={r} />)}</ul> : <p className="db-none">None yet.</p>}
         </section>
+
+        {d.notScored.length > 0 && (
+          <section>
+            <h3>Not scored yet ({d.notScored.length})</h3>
+            <p className="db-none">Solo practice can't do Directive checks yet, so these medication and airway steps aren't scored. Your instructor can cover them.</p>
+            <ul className="db-list">
+              {d.notScored.map((r) => (
+                <li key={r.id} className="db-target n/a">
+                  <span className="db-mark">–</span>
+                  <span className="db-label">{r.label}</span>
+                  <span className="db-domain">{DOMAINS[r.domain]}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {d.directives.length > 0 && (
           <section>

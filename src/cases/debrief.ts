@@ -5,13 +5,31 @@
 import { checkDirectives } from './checkDirectives';
 import { checkTargets } from './checkTargets';
 import { RunView, resolveCase } from './runView';
-import type { CaseFile, Debrief, RunEvent, TargetResult } from './types';
+import type { CaseFile, Debrief, Match, RunEvent, Target, TargetResult } from './types';
+
+const matchUsesDirective = (m: Match): boolean => 'give' in m || 'check' in m || ('anyOf' in m && m.anyOf.some(matchUsesDirective));
+
+/** Whether a target depends on a Directive check (giving or checking a directive drug or procedure). */
+export function targetUsesDirective(t: Target): boolean {
+  const matches: (Match | undefined)[] =
+    t.kind === 'order' ? [t.first, t.then] : t.kind === 'time' ? [t.event, t.from] : t.kind === 'mustDo' ? [t.event, t.after, t.afterEach] : [t.event];
+  return matches.some((m) => m != null && matchUsesDirective(m));
+}
+
+/** Whether any of the case's targets needs a Directive check. */
+export const caseUsesDirectives = (file: CaseFile) => file.targets.some(targetUsesDirective);
 
 const rank = (r: TargetResult) => (r.status === 'missed' ? (r.critical ? 0 : 1) : 2);
 
-export function buildDebrief(file: CaseFile, events: RunEvent[], variation?: string | null): Debrief {
+/**
+ * `directives: false` when the run had no Directive check screen: targets that need one are put
+ * in `notScored` instead of being marked missed.
+ */
+export function buildDebrief(file: CaseFile, events: RunEvent[], variation?: string | null, opts: { directives?: boolean } = {}): Debrief {
   const run = new RunView(resolveCase(file, variation), events);
-  const all = checkTargets(file.targets, run);
+  const scored = opts.directives === false ? file.targets.filter((t) => !targetUsesDirective(t)) : file.targets;
+  const unscored = opts.directives === false ? file.targets.filter(targetUsesDirective) : [];
+  const all = checkTargets(scored, run);
   // missed critical, then missed, then hit; case order within each group
   const targets = all
     .map((r, i) => ({ r, i }))
@@ -23,5 +41,6 @@ export function buildDebrief(file: CaseFile, events: RunEvent[], variation?: str
     ...targets.filter((r) => r.critical && r.status === 'missed').map((r) => `${r.label} (${r.detail})`),
     ...directives.filter((d) => d.critical).map((d) => d.critical as string),
   ];
-  return { targets, directives, critical };
+  const notScored = unscored.map((t) => ({ id: t.id, label: t.label, domain: t.domain, kind: t.kind, status: 'n/a' as const, critical: t.kind === 'never', detail: 'needs the Directive check screen' }));
+  return { targets, directives, critical, notScored };
 }
