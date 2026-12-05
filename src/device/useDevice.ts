@@ -211,7 +211,7 @@ export function useDevice(backend: SyncBackend, code: string, name: string, defa
         analyze: () => {
           const s = scenarioRef.current;
           if (!s) return 'noShock';
-          return analyzeDecision(s.shockDecision, s.artifact);
+          return analyzeDecision(s.shockDecision, s.artifact, Math.random, effectiveState(s, conversionRef.current, backend.serverNow()).rhythm);
         },
       });
       deviceRef.current = r.state;

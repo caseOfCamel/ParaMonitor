@@ -220,3 +220,13 @@ upload. In local demo mode (no Firebase), cases are read from localStorage
 - `SoloRun.tsx`: monitor plus the patient panel (assess, ask, sensors and CPR, airway, trauma,
   calls). Attaching a sensor reveals it on the monitor and records what it reads.
 - `Debrief.tsx`: critical items, missed, hit, Directive checks, timeline and teaching points.
+
+## 7. Lab scenarios on the instructor panel
+
+- The **Lab Scenarios** card unlocks with the same course code as solo practice (one localStorage key, `paramonitor:solo:code`, via `src/cases/loadCourse.ts`). Unlocking on either screen unlocks both on that device.
+- Without the code the panel keeps its original layout. With it, Scenario presets are hidden and the columns are: Vitals, Procedures, Shock settings, Rhythm | Lab Scenarios, Case sheet | Learners, Monitor Brand, Instructor notes, Event log. Shock settings always starts collapsed.
+- **Load** works like a preset: baseline vitals and rhythm, no procedures, and the shock setting `follow` (the AED advises a shock for VF and pulseless VT only, from the rhythm on screen; see `analyzeDecision`). A one-off Shock / No shock pick returns to Follow rhythm after it is used.
+- **Patient state** buttons on the Case sheet only fill the vitals sliders. Apply now / Trend over sends them, and the state's rhythm and capnography with them. Nothing changes the patient on its own: the "What changes the patient" list is a guide for the instructor.
+- The loaded case is remembered per room on the instructor's device (`paramonitor:host:case:<room>`), never in the room data, so learners never receive case content. Reset and ending the session clear it.
+- Phones (under 700 px) show one section at a time with a bottom tab bar: Patient (vitals, procedures), Case (lab scenarios, case sheet; the default tab), Notes (notes, event log), Setup (learners, brand, shock, rhythm). Apply buttons also appear under the state buttons there.
+- Helpers and tests: `src/host/labCase.ts`, `labCase.test.ts`.
