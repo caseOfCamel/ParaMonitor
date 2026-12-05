@@ -70,8 +70,18 @@ export function WhatsNew({ actions = false }: { actions?: boolean }) {
         <button type="button" className="primary big wn-got" autoFocus onClick={close}>
           Got it
         </button>
-        <p className="wn-foot">Tap the version number any time to see this again.</p>
+        <p className="wn-foot">Open this again any time from What’s new on the main menu.</p>
       </div>
     </div>
+  );
+}
+
+/** Small "What's new" button for the main menu corner: always there, opens the popup. */
+export function WhatsNewButton() {
+  return (
+    <button type="button" className="wn-chip" onClick={() => window.dispatchEvent(new Event(OPEN_NEWS_EVENT))}>
+      <span className="wn-dot" aria-hidden="true" />
+      What’s new
+    </button>
   );
 }

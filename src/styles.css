@@ -1406,6 +1406,63 @@ details summary {
 }
 
 /* ---------- What's new (popup, once per release) ---------- */
+.landing-card {
+  position: relative;
+}
+.wn-chip {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgba(63, 174, 90, 0.6);
+  background: rgba(63, 174, 90, 0.14);
+  color: var(--text);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 7px 12px;
+  margin: 0;
+  cursor: pointer;
+  /* glows a few times when the menu loads, then sits still */
+  animation: wn-glow 1.6s ease-in-out 0.6s 4;
+}
+@keyframes wn-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(63, 174, 90, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(63, 174, 90, 0.35), 0 0 18px rgba(63, 174, 90, 0.55);
+    background: rgba(63, 174, 90, 0.3);
+    border-color: var(--accent);
+  }
+}
+.wn-chip:hover {
+  background: rgba(63, 174, 90, 0.26);
+}
+.wn-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(63, 174, 90, 0.25);
+  animation: wn-pulse 2s ease-in-out infinite;
+}
+@keyframes wn-pulse {
+  50% {
+    box-shadow: 0 0 0 6px rgba(63, 174, 90, 0);
+  }
+}
+@media (max-width: 560px) {
+  .wn-chip {
+    position: static;
+    margin: -8px auto 10px;
+  }
+}
 .version-tag-btn {
   background: none;
   font-family: inherit;
@@ -1538,7 +1595,9 @@ details summary {
 }
 @media (prefers-reduced-motion: reduce) {
   .wn-backdrop,
-  .wn-pop {
+  .wn-pop,
+  .wn-dot,
+  .wn-chip {
     animation: none;
   }
 }

@@ -18,6 +18,10 @@ describe('versionFromSubjects', () => {
   it('ignores a PR number that is not at the end of the subject', () => {
     expect(versionFromSubjects(['Fix (#36) follow-up', 'A (#35)', 'School (#34)'], base)).toBe('v2.1+');
   });
+  it('does not bump for a merged pull request marked [no bump], and shows no +', () => {
+    expect(versionFromSubjects(['Pulse button (#41) [no bump]', 'A (#40)', 'School (#34)'], base)).toBe('v2.1');
+    expect(versionFromSubjects(['wip', 'Pulse (#41) [no bump]', 'A (#40)', 'School (#34)'], base)).toBe('v2.1+');
+  });
   it('falls back to the major number when the base pull request is not in the history', () => {
     expect(versionFromSubjects([], base)).toBe('v2');
     expect(versionFromSubjects(['Initial commit', 'Old (#12)'], base)).toBe('v2');
