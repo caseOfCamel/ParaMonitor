@@ -12,6 +12,7 @@ import { buildDebrief } from '../cases/debrief';
 import type { CaseFile, DirectiveAttempt } from '../cases/types';
 import { emptyForm, SOLO_ITEMS, toAttempt } from './directiveForm';
 import { SoloEngine } from './engine';
+import { throughRecall } from './exam/typedRecall';
 
 const dir = resolve(process.env.CASES_DIR ?? join(process.cwd(), '..', 'paramonitor-cases'));
 const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.json')).sort() : [];
@@ -53,5 +54,22 @@ describe.skipIf(files.length === 0)(`solo replay of the course cases in ${dir}`,
     expect(d.targets.filter((t) => t.status === 'missed').map((t) => t.id)).toEqual([]);
     expect(d.notScored).toEqual([]);
     expect(d.directives.filter((r) => !rowCorrect(r))).toEqual([]);
+  });
+
+  it.each(files)('%s: every Directive check typed into the Exam mode form gives the same result', (name) => {
+    const file = JSON.parse(readFileSync(join(dir, name), 'utf8')) as CaseFile;
+    const { variation = null, events } = file.selfTest.model;
+    const problems: string[] = [];
+    const typed = events.map((ev) => {
+      if (ev.kind !== 'directive') return ev;
+      const r = throughRecall(ev.check);
+      problems.push(...r.problems);
+      expect(r.attempt).toEqual({ ...ev.check, contraindications: ev.check.contraindications.map(({ fact, present }) => ({ fact, present })) });
+      return { ...ev, check: r.attempt };
+    });
+    expect(problems).toEqual([]);
+    const d = buildDebrief(file, typed, variation);
+    expect(d.directives.filter((r) => !rowCorrect(r))).toEqual([]);
+    expect(d.targets.filter((t) => t.status === 'missed').map((t) => t.id)).toEqual([]);
   });
 });

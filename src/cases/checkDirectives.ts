@@ -142,7 +142,9 @@ function checkRights(attempt: DirectiveAttempt, item: Item, index: number, run: 
 
   // drug
   const form = item.formulations.find((f) => f.id === r.formulation);
-  if (!form || form.wrong) notes.push(`Right drug: ${form ? form.label : r.formulation} is the wrong ${item.type === 'drug' ? 'drug or concentration' : 'equipment'}`);
+  // the Exam mode drug box offers every directive's formulations, so look the label up anywhere
+  const picked = form ?? Object.values(ITEMS).flatMap((x) => x.formulations).find((f) => f.id === r.formulation);
+  if (!form || form.wrong) notes.push(`Right drug: ${picked ? picked.label : r.formulation} is the wrong ${item.type === 'drug' ? 'drug or concentration' : 'equipment'}`);
 
   // route
   if (form && !form.routes.includes(r.route)) notes.push(`Right route: ${r.route} is not a route for ${form.label}`);
