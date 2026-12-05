@@ -7,7 +7,8 @@
  * the repo. If the folder isn't there (as on CI), this is skipped.
  *
  * When every case passes, it writes upload/cases.json in that folder (the cases without their
- * self-tests), ready for: firebase database:set /courses/<access code>/cases <that file>
+ * self-tests), ready for: firebase database:set "/schools/<school key>/cases" <that file>
+ * (the school key is its email domain with "," for ".", e.g. fanshaweonline,ca)
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

@@ -38,7 +38,11 @@ tabs of the same browser only. That is handy for trying it out and for developme
 ## Firebase setup (separate devices)
 
 1. In the [Firebase console](https://console.firebase.google.com/) create a project.
-2. **Build → Authentication → Sign-in method**: enable **Anonymous**.
+2. **Build → Authentication → Sign-in method**: enable **Anonymous** (rooms) and
+   **Email/Password** with **Email link (passwordless sign-in)** (school sign-in for the course
+   cases). Under **Settings → Authorized domains**, the `web.app` and `firebaseapp.com` domains
+   are there by default. Email link sign-in sends only 5 emails a day on the free Spark plan,
+   so the project needs the Blaze plan (with a budget alert) for a class.
 3. **Build → Realtime Database → Create database** (pick a region and start in *locked mode*;
    the rules in this repo get deployed in step 7).
 4. **Project settings → Your apps → Web app (`</>`)**: register an app and copy its config.
@@ -118,6 +122,7 @@ database.rules.json      Realtime Database security rules
 src/shared/              types, rhythm table, scenario helpers (trend interpolation, alarms)
 src/engine/              device state machine + analysis logic (pure, unit-tested)
 src/sync/                SyncBackend interface, Firebase and local implementations
+src/auth/                school email sign-in (separate from the rooms' anonymous sign-in)
 src/waveform/            patient synth (ECG/pleth/capno), 250 Hz engine, sweep strip renderer
 src/audio/               WebAudio tones + speech prompts
 src/device/useDevice.ts  learner device hook: ties state machine, sync, audio and display
@@ -135,6 +140,14 @@ npm test
 Covers the device state machine, rhythm → analysis mapping, charge times, trend interpolation,
 shock conversion precedence, alarms, the waveform synth (beat rate, no pulse in VF/asystole/PEA),
 and CSV export.
+
+```bash
+npm run test:rules
+```
+
+Checks `database.rules.json` in Firebase's database emulator (needs the Firebase CLI and Java):
+only a verified school email can read its own school's cases, and rooms still work for
+anonymous devices.
 
 ## Adding things later
 

@@ -1,0 +1,60 @@
+import { initializeApp, type FirebaseOptions } from 'firebase/app';
+import { getAuth, isSignInWithEmailLink, onAuthStateChanged, sendSignInLinkToEmail, signInWithEmailLink, signOut, type Auth } from 'firebase/auth';
+import { get, getDatabase, goOffline, goOnline, ref, type Database } from 'firebase/database';
+import type { SchoolAuth, SchoolUser, Unsubscribe } from './schoolAuth';
+import { normalizeEmail, schoolForEmail } from './schools';
+
+/**
+ * School sign-in on a second Firebase app ("school"), so it has its own signed-in user, saved
+ * separately in this browser, and never touches the anonymous user that rooms run on.
+ * Its database connection only opens while cases are being read.
+ */
+export class FirebaseSchoolAuth implements SchoolAuth {
+  readonly kind = 'firebase' as const;
+  readonly sender: string;
+  private auth: Auth;
+  private db: Database;
+  private reading = 0;
+
+  constructor(options: FirebaseOptions) {
+    const app = initializeApp(options, 'school');
+    this.auth = getAuth(app);
+    this.db = getDatabase(app);
+    goOffline(this.db);
+    this.sender = `noreply@${options.authDomain ?? 'firebaseapp.com'}`;
+  }
+
+  onUser(cb: (user: SchoolUser | null) => void): Unsubscribe {
+    return onAuthStateChanged(this.auth, (u) => {
+      const email = u?.email ? normalizeEmail(u.email) : null;
+      cb(email ? { email, school: schoolForEmail(email) } : null);
+    });
+  }
+
+  async sendLink(email: string, continueUrl: string): Promise<void> {
+    await sendSignInLinkToEmail(this.auth, normalizeEmail(email), { url: continueUrl, handleCodeInApp: true });
+  }
+
+  isSignInLink(href: string): boolean {
+    return isSignInWithEmailLink(this.auth, href);
+  }
+
+  async finish(email: string, href: string): Promise<void> {
+    await signInWithEmailLink(this.auth, normalizeEmail(email), href);
+  }
+
+  async signOut(): Promise<void> {
+    await signOut(this.auth);
+  }
+
+  async readCases(schoolKey: string): Promise<unknown> {
+    if (this.reading++ === 0) goOnline(this.db);
+    try {
+      const snap = await get(ref(this.db, `schools/${schoolKey}/cases`));
+      return snap.exists() ? snap.val() : null;
+    } finally {
+      // close the connection again, so it doesn't count against the database's connection limit
+      if (--this.reading === 0) goOffline(this.db);
+    }
+  }
+}

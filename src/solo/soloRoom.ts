@@ -86,7 +86,4 @@ export class SoloRoom implements SyncBackend {
   async clearEvents() {}
   async endRoom() {}
   leaveRoom() {}
-  async getCourseCases() {
-    return null;
-  }
 }

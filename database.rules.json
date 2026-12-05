@@ -35,10 +35,10 @@
         }
       }
     },
-    "courses": {
-      "$code": {
+    "schools": {
+      "$school": {
         "cases": {
-          ".read": "auth != null"
+          ".read": "auth != null && auth.token.email_verified == true && auth.token.email != null && auth.token.email.toLowerCase().endsWith('@' + $school.replace(',', '.'))"
         }
       }
     }

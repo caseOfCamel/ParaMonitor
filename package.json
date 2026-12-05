@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:rules": "firebase emulators:exec --only database --project demo-par2monitor \"vitest run src/rules\"",
     "test:watch": "vitest",
     "check-cases": "vitest run src/cases/privateCases.test.ts",
     "typecheck": "tsc -b --noEmit",

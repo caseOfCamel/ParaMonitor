@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RHYTHM_LIST, rhythmInfo } from '../shared/rhythms';
 import { ALL_VISIBLE, NONE_VISIBLE, TIME_LIMIT_MS, clockElapsed, defaultScenario, effectiveState } from '../shared/scenario';
-import { initialCourse, loadCourse, rememberCourse, COURSE_CODE_KEY, type Course } from '../cases/loadCourse';
+import { useSchoolCases } from '../cases/loadCourse';
 import type { CaseFile } from '../cases/types';
 import { LabScenarios } from './LabScenarios';
 import { CaseSheet } from './CaseSheet';
@@ -83,8 +83,8 @@ export function HostPanel({ backend, code }: Props) {
     setNotesState(next);
     saveNotes(code, next);
   };
-  // lab scenarios: the course unlocks on this device; the loaded case is this instructor's only
-  const [course, setCourse] = useState<Course>(initialCourse);
+  // lab scenarios: school sign-in (in any tab) opens the cases; the loaded case is this host's only
+  const { course } = useSchoolCases();
   const [loaded, setLoadedState] = useState<LoadedCase | null>(() => loadLoadedCase(code));
   const setLoaded = (c: LoadedCase | null) => {
     setLoadedState(c);
@@ -103,18 +103,6 @@ export function HostPanel({ backend, code }: Props) {
     setConversion(s.conversion);
   }), [backend, code]);
   useEffect(() => backend.subscribeMembers(code, setMembers), [backend, code]);
-  useEffect(() => {
-    if (course.status !== 'loading') return;
-    let alive = true;
-    void loadCourse(backend, course.code).then((c) => {
-      if (!alive) return;
-      rememberCourse(c);
-      setCourse(c);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [backend, course]);
   useEffect(() => backend.subscribeEvents(code, setEvents), [backend, code]);
 
   // A one-off Shock / No shock pick goes back to Random (or Follow rhythm, with a lab scenario)
@@ -273,14 +261,6 @@ export function HostPanel({ backend, code }: Props) {
     setLoaded({ ...loaded, stateId: id });
   };
 
-  const unlockCourse = (c: string) => setCourse({ status: 'loading', code: c });
-  const forgetCourse = () => {
-    if (!window.confirm('Forget the course code on this device? Solo practice on this device will ask for it again too.')) return;
-    localStorage.removeItem(COURSE_CODE_KEY);
-    setCourse({ status: 'none' });
-    setLoaded(null);
-    baseDecision.current = 'random';
-  };
 
   const loadPreset = (p: Preset) => {
     const t = backend.serverNow();
@@ -675,8 +655,6 @@ export function HostPanel({ backend, code }: Props) {
       course={course}
       loaded={caseFile}
       stateLabel={caseFile && loaded ? caseState(caseFile, loaded.applied ?? loaded.stateId).label : null}
-      onUnlock={unlockCourse}
-      onForget={forgetCourse}
       onLoad={loadCase}
       onUnload={() => setLoaded(null)}
     />
@@ -713,7 +691,7 @@ export function HostPanel({ backend, code }: Props) {
     lab: labCard,
     sheet: caseSheet || noCaseYet,
   };
-  // Without the course code: the original layout. With it: lab scenarios in the middle, no presets.
+  // Signed out: the original layout. Signed in to a school: lab scenarios in the middle, no presets.
   const columns: string[][] = unlocked
     ? [
         ['vitals', 'procedures', 'brand', 'shock', 'rhythm'],

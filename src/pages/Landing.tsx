@@ -5,6 +5,7 @@ import { ROOM_CODE_LENGTH, normalizeCode, type SyncBackend } from '../sync';
 import { navigate } from '../nav';
 import { LogoFull } from '../components/Logo';
 import { VersionTag } from '../components/VersionTag';
+import { useSchoolUser } from '../cases/loadCourse';
 
 export function Landing({ backend }: { backend: SyncBackend }) {
   const [code, setCode] = useState('');
@@ -71,12 +72,13 @@ export function Landing({ backend }: { backend: SyncBackend }) {
           </form>
           <div className="landing-box">
             <h2>Solo practice</h2>
-            <p>Practise your course cases on your own, with a debrief at the end. Needs your course code.</p>
+            <p>Practise your course cases on your own, with a debrief at the end. Needs school sign-in.</p>
             <button className="primary big" onClick={() => navigate('/solo')}>
               Solo practice
             </button>
           </div>
         </div>
+        <SchoolSignIn />
         {err && <p className="error">{err}</p>}
         {backend.kind === 'local' && (
           <p className="local-note">
@@ -87,6 +89,46 @@ export function Landing({ backend }: { backend: SyncBackend }) {
           PAR2Monitor <VersionTag />
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * School sign-in, apart from Host and Join (which never need it): it opens the course cases in
+ * Solo practice and Lab Scenarios. Sign out lives only here.
+ */
+function SchoolSignIn() {
+  const { auth, user } = useSchoolUser();
+  const [busy, setBusy] = useState(false);
+  if (!auth || user === undefined) return <div className="school-strip muted">Checking school sign-in…</div>;
+  if (!user)
+    return (
+      <div className="school-strip">
+        <div>
+          <b>School sign-in</b>
+          <span>Sign in with your school email to open your course cases in Solo practice and Lab Scenarios.</span>
+        </div>
+        <button onClick={() => navigate('/signin')}>Sign in</button>
+      </div>
+    );
+  const signOut = async () => {
+    if (!window.confirm(`Sign out ${user.email} on this device? Solo practice and Lab Scenarios will ask you to sign in again.`)) return;
+    setBusy(true);
+    try {
+      await auth.signOut();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="school-strip">
+      <div>
+        <b>Signed in as {user.email}</b>
+        {user.school && <span>{user.school.name}</span>}
+      </div>
+      <button className="ghost" disabled={busy} onClick={() => void signOut()}>
+        Sign out
+      </button>
     </div>
   );
 }

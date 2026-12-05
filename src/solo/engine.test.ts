@@ -5,7 +5,7 @@ import { RunView, resolveCase } from '../cases/runView';
 import type { RunEvent } from '../cases/types';
 import { dueHint, SoloEngine } from './engine';
 import { pickRandom, pickVariation, searchCases } from './picker';
-import { caseKey, compareCaseIds, normalizeAccessCode, packForUpload, parseCourseCases } from '../cases/course';
+import { caseKey, compareCaseIds, packForUpload, parseCourseCases } from '../cases/course';
 
 describe('SoloEngine rules', () => {
   it('moves to the state a rule names when its event happens', () => {
@@ -111,10 +111,8 @@ describe('course cases', () => {
     expect(cases).toEqual([]);
     expect(rejected[0].errors[0]).toMatch(/^category/);
   });
-  it('sorts case numbers numerically and cleans up access codes', () => {
+  it('sorts case numbers numerically', () => {
     expect(['1.11.2', '1.2.2', '1.9.1'].sort(compareCaseIds)).toEqual(['1.2.2', '1.9.1', '1.11.2']);
-    expect(normalizeAccessCode(' abc_x9 ')).toBe('ABC_X9');
-    expect(normalizeAccessCode('a.b/c$')).toBe('ABC');
   });
 });
 

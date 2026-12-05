@@ -167,9 +167,10 @@ format and the checker (phase 1); `src/solo` is the engine and the screens (phas
 
 **Privacy.** The course cases are private. Case files are never committed to this repo or
 bundled into the app. They live in a folder outside the repo (by default `../paramonitor-cases`
-next to it) and in the database at `courses/<access code>/cases`. The rules let a signed-in
-device read only that path for a code it names; `courses` itself can't be read or listed, and
-nothing can be written from the app. The only
+next to it) and in the database at `schools/<school key>/cases`, where the school key is the
+school's email domain with "," for "." (`schools/fanshaweonline,ca/cases`). The rules let only a
+user signed in with a **verified** email ending in `@` + that domain read it; `schools` itself
+can't be read or listed, and nothing can be written from the app. The only
 cases in the repo are the fictional fixtures in `src/cases/fixtures` (numbered 9.9.x). The
 validator rejects any case file that contains an email address or a field it doesn't know.
 
@@ -199,15 +200,42 @@ uses a directive, at least one critical directive error is required. Run `npm ru
 
 **Uploading cases.** Put the case files in `../paramonitor-cases`, run `npm run check-cases`
 (it writes `../paramonitor-cases/upload/cases.json` when every case passes), then
-`firebase database:set /courses/<access code>/cases ../paramonitor-cases/upload/cases.json`.
-The upload replaces the whole case list for that code. Keys are case numbers with dashes
+`firebase database:set "/schools/fanshaweonline,ca/cases" ../paramonitor-cases/upload/cases.json`.
+The upload replaces the whole case list for that school. Keys are case numbers with dashes
 (`1.12.1` → `1-12-1`) because database keys can't contain dots. Self-tests are left out of the
 upload. In local demo mode (no Firebase), cases are read from localStorage
-`paramonitor:course:<code>` instead, for testing only.
+`paramonitor:school:<school key>` instead, for testing only.
+
+**School sign-in** (`src/auth`). The cases open with Firebase email link (passwordless) sign-in
+to a school email. Host and Join never need it.
+
+- `schools.ts`: the accepted schools (email domain + name). Adding a school = add it here and
+  upload its cases under its key; the rules need no change.
+- `schoolAuth.ts` (interface), `firebaseSchoolAuth.ts`, `localSchoolAuth.ts` (demo: the "email"
+  is a button on screen). The school sign-in runs on a **second Firebase app** named "school",
+  with its own signed-in user, kept apart from the anonymous user that rooms use. So signing in
+  or out never changes the room uid (a host can sign in mid-session), and linking an anonymous
+  account to an email that already has one (a second device) never comes up. Its database
+  connection is opened only while cases are read, then closed again.
+- `signinFlow.ts`: what the browser remembers between sending and opening the link (email,
+  where to go back to, when it was sent; `paramonitor:signin:pending`), the 60 s resend wait
+  and plain-English errors.
+- `src/pages/SignIn.tsx`: `#/signin[/solo|/host]` (send the link, "check Junk", resend, or the
+  signed-in view) and the finish page. The email link opens the real path `/signin/finish`
+  (Firebase adds its code to the link's query, so it can't be a # address); the page does
+  nothing until **Finish signing in** is pressed, so an email scanner can't use the link up.
+  Opened in another browser, it asks for the email and suggests copying the link into the
+  usual browser. Afterwards the address goes back to `/#/…`.
+- `src/cases/loadCourse.ts`: `useSchoolUser()` and `useSchoolCases()`, used by the main menu,
+  Solo practice and Lab Scenarios. Sign-in in any tab of the browser updates every tab.
+- The main menu has the School sign-in strip and the only **Sign out**. The old course code key
+  (`paramonitor:solo:code`) is removed from devices on startup.
+- Rules tests: `src/rules/databaseRules.test.ts`, run with `npm run test:rules` (Firebase CLI +
+  Java; it starts the database emulator with a demo project). Skipped by plain `npm test`.
 
 **Solo screens** (`src/solo`):
 
-- `SoloPage.tsx`: course code (remembered on the device), then the picker: random, random by
+- `SoloPage.tsx`: school sign-in (or the button to it), then the picker: random, random by
   category, or by case number; monitor choice and Hints (off by default). Random and category
   picks keep the case title hidden until the debrief and skip recently played cases.
 - `soloRoom.ts`: an in-memory room, so the existing monitor (`useDevice` + skins) runs a case
@@ -306,7 +334,7 @@ text box when the clipboard is blocked.
 
 ## 7. Lab scenarios on the instructor panel
 
-- The **Lab Scenarios** card unlocks with the same course code as solo practice (one localStorage key, `paramonitor:solo:code`, via `src/cases/loadCourse.ts`). Unlocking on either screen unlocks both on that device.
+- The **Lab Scenarios** card opens with school sign-in, like solo practice (`useSchoolCases` in `src/cases/loadCourse.ts`). Locked, it links to `#/signin/host` in a new tab so the room stays open; the card opens by itself once sign-in finishes in any tab.
 - Without the code the panel keeps its original layout. With it, Scenario presets are hidden and the columns are: Vitals, Procedures, Monitor Brand, Shock settings, Rhythm | Lab Scenarios, Case sheet | Learners, Instructor notes, Event log. Shock settings always starts collapsed.
 - **Load** works like a preset: baseline vitals and rhythm, no procedures, and the shock setting `follow` (the AED advises a shock for VF and pulseless VT only, from the rhythm on screen; see `analyzeDecision`). A one-off Shock / No shock pick returns to Follow rhythm after it is used.
 - **Patient state** buttons on the Case sheet only fill the vitals sliders. Apply now / Trend over sends them, and the state's rhythm and capnography with them. Nothing changes the patient on its own: the "What changes the patient" list is a guide for the instructor.
