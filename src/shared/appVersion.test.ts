@@ -1,18 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { versionFromSubjects } from './appVersion';
+import { compareVersions, parseVersion, versionFromSubjects } from './appVersion';
+
+const base = { major: 2, basePr: 34 };
 
 describe('versionFromSubjects', () => {
-  it('uses the PR number of the latest merged PR', () => {
-    expect(versionFromSubjects(['Version label on every screen (#15)', 'Shark fin (#14)'])).toBe('v1.15');
+  it('is x.0 at the base pull request', () => {
+    expect(versionFromSubjects(['School email sign-in (#34)', 'Exam mode (#33)'], base)).toBe('v2.0');
   });
-  it('marks commits on top of the last merged PR with +', () => {
-    expect(versionFromSubjects(['work in progress', 'Shark fin (#14)'])).toBe('v1.14+');
+  it('adds 1 for each pull request merged after the base, whatever its number', () => {
+    expect(versionFromSubjects(['Solo upgrades (#35)', 'School email sign-in (#34)'], base)).toBe('v2.1');
+    expect(versionFromSubjects(['C (#41)', 'B (#38)', 'A (#35)', 'School (#34)'], base)).toBe('v2.3');
+  });
+  it('marks commits on top of the last merged pull request with +', () => {
+    expect(versionFromSubjects(['work in progress', 'School (#34)'], base)).toBe('v2.0+');
+    expect(versionFromSubjects(['wip', 'more wip', 'A (#35)', 'School (#34)'], base)).toBe('v2.1+');
   });
   it('ignores a PR number that is not at the end of the subject', () => {
-    expect(versionFromSubjects(['Fix (#3) follow-up', 'Thing (#2)'])).toBe('v1.2+');
+    expect(versionFromSubjects(['Fix (#36) follow-up', 'A (#35)', 'School (#34)'], base)).toBe('v2.1+');
   });
-  it('falls back to v1 with no merged PRs', () => {
-    expect(versionFromSubjects([])).toBe('v1');
-    expect(versionFromSubjects(['Initial commit'])).toBe('v1');
+  it('falls back to the major number when the base pull request is not in the history', () => {
+    expect(versionFromSubjects([], base)).toBe('v2');
+    expect(versionFromSubjects(['Initial commit', 'Old (#12)'], base)).toBe('v2');
+  });
+});
+
+describe('compareVersions', () => {
+  it('orders by major then minor, ignoring +', () => {
+    expect(parseVersion('v2.1+')).toEqual([2, 1]);
+    expect(compareVersions('v2.0', 'v2.1')).toBeLessThan(0);
+    expect(compareVersions('v2.10', 'v2.9')).toBeGreaterThan(0);
+    expect(compareVersions('v2.1+', 'v2.1')).toBe(0);
+    expect(compareVersions('v3', 'v2.9')).toBeGreaterThan(0);
   });
 });

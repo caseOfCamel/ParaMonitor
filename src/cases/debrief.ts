@@ -4,7 +4,7 @@
  */
 import { checkDirectives } from './checkDirectives';
 import { checkTargets } from './checkTargets';
-import { RunView, resolveCase } from './runView';
+import { fmtSec, RunView, resolveCase } from './runView';
 import type { CaseFile, Debrief, Match, RunEvent, Target, TargetResult } from './types';
 
 const matchUsesDirective = (m: Match): boolean => 'give' in m || 'check' in m || ('anyOf' in m && m.anyOf.some(matchUsesDirective));
@@ -19,6 +19,36 @@ export function targetUsesDirective(t: Target): boolean {
 /** Whether any of the case's targets needs a Directive check. */
 export const caseUsesDirectives = (file: CaseFile) => file.targets.some(targetUsesDirective);
 
+/**
+ * Solo runs log their arrival with how long the CEMCAP (the pre-arrival checklist) ran. Starting
+ * it before arriving is a target in every case; runs with no arrival event (case self-tests,
+ * older runs) don't get it.
+ */
+export function cemcapResult(events: RunEvent[]): TargetResult[] {
+  const a = events.find((e) => e.kind === 'arrive');
+  if (!a || a.kind !== 'arrive') return [];
+  const done = a.cemcapSec != null;
+  return [
+    {
+      id: 'cemcap',
+      label: 'CEMCAP started before arrival',
+      domain: 'situation',
+      kind: 'order',
+      status: done ? 'hit' : 'missed',
+      critical: false,
+      detail: done ? `${fmtSec(a.cemcapSec!)} before arriving` : 'not started before arriving',
+    },
+  ];
+}
+
+/** Times for the debrief: total (from CEMCAP start, or arrival) and on scene (from arrival). */
+export function runTimes(events: RunEvent[]): { cemcapSec: number | null; sceneSec: number; totalSec: number } {
+  const a = events.find((e) => e.kind === 'arrive');
+  const cemcapSec = a?.kind === 'arrive' ? a.cemcapSec : null;
+  const sceneSec = Math.max(0, ...events.filter((e) => e.kind === 'end').map((e) => e.t));
+  return { cemcapSec, sceneSec, totalSec: sceneSec + (cemcapSec ?? 0) };
+}
+
 const rank = (r: TargetResult) => (r.status === 'missed' ? (r.critical ? 0 : 1) : 2);
 
 /**
@@ -29,7 +59,7 @@ export function buildDebrief(file: CaseFile, events: RunEvent[], variation?: str
   const run = new RunView(resolveCase(file, variation), events);
   const scored = opts.directives === false ? file.targets.filter((t) => !targetUsesDirective(t)) : file.targets;
   const unscored = opts.directives === false ? file.targets.filter(targetUsesDirective) : [];
-  const all = checkTargets(scored, run);
+  const all = [...cemcapResult(events), ...checkTargets(scored, run)];
   // missed critical, then missed, then hit; case order within each group
   const targets = all
     .map((r, i) => ({ r, i }))

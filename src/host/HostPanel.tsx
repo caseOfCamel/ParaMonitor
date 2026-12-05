@@ -17,6 +17,7 @@ import { Collapsible } from './Collapsible';
 import { navigate } from '../nav';
 import { LogoMark } from '../components/Logo';
 import { VersionTag } from '../components/VersionTag';
+import { WhatsNew } from '../components/WhatsNew';
 import { PROCEDURES, doneProcedures, visibilityFor, type Procedure } from '../shared/procedures';
 import { BUILT_IN_PRESETS, loadUserPresets, presetFromScenario, saveUserPresets, type Preset } from './presets';
 import { NotesCard } from './NotesCard';
@@ -717,7 +718,7 @@ export function HostPanel({ backend, code }: Props) {
           <LogoMark size={46} title="PAR2Monitor" />
           <div>
             <div className="host-title">
-              Instructor panel <VersionTag />
+              Instructor panel <VersionTag /> <WhatsNew className="wn-host" />
             </div>
             <div className="host-sub">Training simulator. Not for clinical use.</div>
           </div>

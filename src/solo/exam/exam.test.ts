@@ -104,3 +104,43 @@ describe('exam screen helpers', () => {
     expect(describeRunEvent({ t: 6, kind: 'said', text: 'banana phone', outcome: 'none', intents: [] }, noFile)).toMatch(/not understood/);
   });
 });
+
+describe('v2.1 phrases (Charles, 5 Dec)', () => {
+  const sure = (line: string) => matchLine(line).map((m) => (m.outcome === 'sure' ? m.intents[0] : `${m.outcome}`));
+
+  it('counts any way of introducing yourself as a noted step', () => {
+    for (const l of ['introduce', 'I introduce myself to the patient', 'Hi, my name is Charles, I’m a paramedic', "hi I'm Sam with the paramedics", 'introducing myself and my partner'])
+      expect(sure(l), l).toEqual(['do:introduce']);
+    // asking for the patient's name is still a question
+    expect(sure("what's your name")).toEqual(['ask:identity']);
+  });
+
+  it('takes a shock assessment as cap refill and skin, never CSM or the AED Shock', () => {
+    for (const l of ['shock assessment', "I'm going to do a shock assessment", 'check for signs of shock', 'assess for shock', 'is he in shock', 'skin and cap refill', 'cap refill and skin colour'])
+      expect(sure(l), l).toEqual(['assess:shock']);
+    expect(sure('deliver a shock')).toEqual(['do:shock']);
+    expect(sure('CSM')).toEqual(['assess:csm']);
+  });
+
+  it('takes a rapid body survey as the life-threat sweep, not a head-to-toe', () => {
+    for (const l of ['rapid body survey', 'rapid body check', 'life threat assessment', 'check for life threats', 'any life threats?', 'look for life threatening bleeding', 'quick body sweep'])
+      expect(sure(l), l).toEqual(['assess:life_threats']);
+    for (const l of ['head to toe', 'secondary survey', 'rapid trauma assessment']) expect(sure(l), l).toEqual(['assess:head_to_toe']);
+  });
+
+  it('splits them out of a longer primary survey line', () => {
+    expect(sure('check airway, breathing, rapid body survey then shock assessment')).toEqual(['assess:airway', 'assess:breathing', 'assess:life_threats', 'assess:shock']);
+  });
+});
+
+describe('solo tips phrase list', () => {
+  it('lists only phrases the app acts on', async () => {
+    const { PHRASE_GROUPS } = await import('../SoloTips');
+    for (const [, phrases] of PHRASE_GROUPS)
+      for (const p of phrases)
+        for (const alt of p.replace(/\s*\(.*\)$/, '').split(' / ')) {
+          const m = matchLine(alt);
+          expect(m.every((x) => x.outcome === 'sure'), `${alt}: ${m.map((x) => x.outcome + ' ' + x.intents.join('|')).join(', ')}`).toBe(true);
+        }
+  });
+});

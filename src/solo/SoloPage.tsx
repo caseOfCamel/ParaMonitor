@@ -11,6 +11,7 @@ import { Debrief } from './Debrief';
 import { speechLocal } from './exam/speech';
 import { pickRandom, pickVariation, readRecent, rememberAttempt, searchCases } from './picker';
 import { SoloRun } from './SoloRun';
+import { markTipsSeen, SoloTips, tipsSeen } from './SoloTips';
 import './solo.css';
 
 const SKIN_KEY = 'paramonitor:solo:skin';
@@ -103,8 +104,19 @@ function Picker({ schoolName, course, onStart }: { schoolName: string; course: C
   const [exam, setExam] = useState<boolean | null>(null);
   const [q, setQ] = useState('');
   const { cases } = course;
+  /** Tips open: on their own, or before the first case (which starts when they're closed). */
+  const [tips, setTips] = useState<{ then?: Omit<Attempt, 'key'> } | null>(null);
   const go = (file: CaseFile | null, mode: PickMode) => {
-    if (file && exam != null) onStart({ file, variation: pickVariation(file), mode, skin, hints: hints && !exam, exam });
+    if (!file || exam == null) return;
+    const a = { file, variation: pickVariation(file), mode, skin, hints: hints && !exam, exam };
+    if (tipsSeen()) onStart(a);
+    else setTips({ then: a });
+  };
+  const closeTips = () => {
+    markTipsSeen();
+    const then = tips?.then;
+    setTips(null);
+    if (then) onStart(then);
   };
   const count = (cat: CategoryId) => cases.filter((c) => c.category === cat).length;
   const locked = exam == null;
@@ -198,9 +210,13 @@ function Picker({ schoolName, course, onStart }: { schoolName: string; course: C
           <button className="ghost" onClick={() => navigate('/')}>
             Main menu
           </button>
+          <button className="ghost" onClick={() => setTips({})}>
+            Tips
+          </button>
           <VersionTag />
         </div>
       </div>
+      {tips && <SoloTips onClose={closeTips} closeLabel={tips.then ? 'Got it, start the case' : 'Got it'} />}
     </div>
   );
 }

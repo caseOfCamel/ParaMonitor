@@ -33,12 +33,15 @@ export const fictionalLegBleed: CaseFile = {
   findings: {
     wound: 'Deep laceration to the right thigh, bleeding steadily.',
     loa: 'Alert and oriented.',
+    skin: 'Pale and cool.',
+    shock: 'Over 2 seconds.',
+    life_threats: 'Right thigh: deep laceration, bleeding steadily.',
   },
   facts: { pain: true, active_bleeding: true },
   monitorMode: 'monitor',
   states: [
     { id: 'baseline', label: 'Baseline', rhythm: 'sinus_tachy', vitals: { hr: 112, spo2: 97, sys: 108, dia: 70, rr: 22, etco2: 34, temp: 36.5 } },
-    { id: 'controlled', label: 'Bleed controlled', rhythm: 'sinus_tachy', vitals: { hr: 102, sys: 116, dia: 74 } },
+    { id: 'controlled', label: 'Bleed controlled', rhythm: 'sinus_tachy', vitals: { hr: 102, sys: 116, dia: 74 }, findings: { life_threats: 'Right thigh: tourniquet on, bleeding controlled.' } },
     { id: 'shock', label: 'Bleed not controlled', rhythm: 'sinus_tachy', vitals: { hr: 138, sys: 82, dia: 50, rr: 28 } },
   ],
   rules: [

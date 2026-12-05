@@ -190,3 +190,9 @@ function collapse(steps: StepMatch[]): StepMatch[] {
   }
   return out;
 }
+
+/** Whether the matcher already knows this word (or it's a filler word), so spelling fixes leave it alone. */
+export function isKnownWord(word: string): boolean {
+  const tokens = toClause(word).tokens;
+  return tokens.every((t) => BANK.vocab.has(t));
+}

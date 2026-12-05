@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { fixHeard } from './exam/heard';
 import { intentLabel } from './exam/labels';
 import type { Value } from './exam/normalize';
 import { useMic } from './useMic';
@@ -42,7 +43,9 @@ export function ExamCommand({ onLine, pending, onChoose }: { onLine: (text: stri
     timer.current = null;
     setSending(false);
   };
-  const mic = useMic((heard, done) => {
+  // what the browser heard goes straight into the box, with paramedic words put right
+  const mic = useMic((raw, done) => {
+    const heard = fixHeard(raw);
     setText(heard);
     if (!done) return;
     stopTimer();
@@ -129,6 +132,7 @@ export function ExamCommand({ onLine, pending, onChoose }: { onLine: (text: stri
         </div>
       )}
       {mic.message && <p className="ex-note">{mic.message}</p>}
+      {!mic.available && <p className="ex-note">Talking instead of typing works in Chrome, Edge and Safari. In this browser, type what you do.</p>}
       {pending.map((p) => (
         <div key={p.id} className="ex-dym" role="group" aria-label={`Did you mean, for "${p.text}"`}>
           <span>“{p.text}”: did you mean</span>

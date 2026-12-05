@@ -20,6 +20,7 @@ import { attemptSummary, SOLO_DIRECTIVES } from './directiveForm';
 import { dueHint, SENSOR_ACTIONS, SoloEngine, type Message, type Transition } from './engine';
 import type { Attempt } from './SoloPage';
 import { SOLO_CODE, SoloRoom } from './soloRoom';
+import { SoloTips } from './SoloTips';
 import { fromMonitorEvent } from './timeline';
 
 const decisionFor = (r: RhythmId) => (rhythmAdvisory(r) === 'shock' ? 'shock' : 'noShock');
@@ -46,11 +47,11 @@ function initialScenario(file: CaseFile, skin: SkinId, now: number): Scenario {
 const GROUPS: { title: string; actions: ActionId[] }[] = [
   { title: 'Airway and breathing', actions: ['position', 'suction', 'clear_fbao', 'opa', 'npa', 'pocket_mask', 'bvm', 'o2_nc', 'o2_nrb', 'coach_breathing'] },
   { title: 'Bleeding and trauma', actions: ['direct_pressure', 'hemostatic', 'tourniquet', 'stabilize_object', 'moist_dressing', 'eye_shield', 'splint', 'smr'] },
-  { title: 'Calls and transport', actions: ['backup', 'transport', 'notify'] },
+  { title: 'Talk, calls and transport', actions: ['introduce', 'backup', 'transport', 'notify'] },
 ];
 const SENSORS: ActionId[] = ['pads', 'leads', 'spo2_probe', 'bp_cuff', 'etco2_line', 'temp_probe'];
-const ACTION_LABEL: Partial<Record<ActionId, string>> = { backup: 'Call 911 / backup', pads: 'Apply defib pads', leads: 'Attach 3-lead ECG', spo2_probe: 'Attach SpO2 probe', bp_cuff: 'Put on BP cuff', etco2_line: 'Connect EtCO2', temp_probe: 'Attach temp probe' };
-const EXAM: AssessmentId[] = ['scene', 'loa', 'airway', 'breathing', 'pulse', 'skin', 'gcs', 'pupils', 'auscultate', 'head_to_toe', 'wound', 'csm', 'bgl', 'gag'];
+const ACTION_LABEL: Partial<Record<ActionId, string>> = { introduce: 'Introduce yourself', backup: 'Call 911 / backup', pads: 'Apply defib pads', leads: 'Attach 3-lead ECG', spo2_probe: 'Attach SpO2 probe', bp_cuff: 'Put on BP cuff', etco2_line: 'Connect EtCO2', temp_probe: 'Attach temp probe' };
+const EXAM: AssessmentId[] = ['scene', 'bystanders', 'loa', 'airway', 'breathing', 'pulse', 'skin', 'shock', 'life_threats', 'gcs', 'pupils', 'auscultate', 'head_to_toe', 'wound', 'csm', 'bgl', 'gag'];
 const HISTORY: QuestionId[] = Object.keys(QUESTIONS) as QuestionId[];
 
 /** Vitals each sensor lets the student read. */
@@ -61,13 +62,17 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
   const room = useMemo(() => new SoloRoom(initialScenario(file, skin, Date.now())), [file, skin]);
   const engine = useMemo(() => new SoloEngine(file, variation), [file, variation]);
   const view = useDevice(room, SOLO_CODE, 'Solo');
+  /** Arrival at the patient: every case time counts from here. */
   const [startAt, setStartAt] = useState<number | null>(null);
+  /** When the student started their CEMCAP (pre-arrival checklist), if they did. */
+  const [cemcapAt, setCemcapAt] = useState<number | null>(null);
   const startRef = useRef<number | null>(null);
   const [feed, setFeed] = useState<Message[]>([]);
   const [attached, setAttached] = useState<Set<ProcedureId>>(new Set());
   const [cpr, setCpr] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  const [showTips, setShowTips] = useState(false);
   /** The item whose Directive check is open. */
   const [dirItem, setDirItem] = useState<ItemId | null>(null);
   /** CPAP pressure while CPAP is on. */
@@ -150,12 +155,17 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
     return () => window.clearInterval(id);
   }, [startAt, engine, apply, say, hints, file, tNow]);
 
+  const startCemcap = () => setCemcapAt(Date.now());
+
+  /** Arrive at the patient. Without a CEMCAP first, both clocks start now and the debrief flags it. */
   const begin = () => {
     const now = Date.now();
     startRef.current = now;
     setStartAt(now);
     room.update((s) => ({ ...s, clockRunning: true, startedAt: now, pausedAt: now }));
-    say({ t: 0, kind: 'note', title: 'Patient contact', text: 'The clock is running.' });
+    const cemcapSec = cemcapAt == null ? null : Math.max(0, Math.round((now - cemcapAt) / 1000));
+    record({ t: 0, kind: 'arrive', cemcapSec });
+    say({ t: 0, kind: 'note', title: 'Patient contact', text: cemcapSec == null ? 'The clock is running. (CEMCAP wasn’t started.)' : 'The scenario clock is running.' });
   };
 
   const doAction = (id: ActionId) => {
@@ -171,7 +181,7 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
       return;
     }
     record({ t: tNow(), kind: 'do', id });
-    say({ t: tNow(), kind: 'note', title: 'Done', text: ACTIONS[id] });
+    say({ t: tNow(), kind: 'note', title: id === 'introduce' ? 'Noted' : 'Done', text: ACTIONS[id] });
   };
 
   const toggleCpr = () => {
@@ -299,16 +309,30 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
   const lp = skin === 'lp15';
   const started = startAt != null;
   const clock = started ? fmtSec((view.now - startAt) / 1000) : '0:00';
+  const firstAt = cemcapAt ?? startAt;
+  const total = firstAt != null ? fmtSec((view.now - firstAt) / 1000) : '0:00';
   const label = mode === 'number' ? `${file.id} · ${file.title}` : `${CATEGORIES[file.category]} case`;
 
   return (
     <div className="solo-run" onPointerDown={() => view.actions.unlockAudio()}>
       <div className="sr-bar">
         <span className="sr-case">{label}</span>
-        <span className="sr-clock" aria-label="Scenario clock">{clock}</span>
+        <span className="sr-clocks">
+          <span className="sr-clock-l">Total</span>
+          <span className="sr-clock sr-clock-total" aria-label="Total time, from CEMCAP">
+            {total}
+          </span>
+          <span className="sr-clock-l">On scene</span>
+          <span className="sr-clock" aria-label="Scenario clock, from arrival">
+            {clock}
+          </span>
+        </span>
         {exam && <span className="sr-badge">Exam mode</span>}
         {hints && <span className="sr-badge">Hints on</span>}
         <button onClick={view.actions.toggleMute}>{view.muted ? 'Unmute' : 'Mute'}</button>
+        <button onClick={() => setShowTips(true)} title="Tips (the clock keeps running)">
+          Tips
+        </button>
         {started &&
           (confirmEnd ? (
             <>
@@ -341,9 +365,19 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
             <h3>Dispatch</h3>
             <p>{file.dispatch}</p>
             {!started && (
-              <button className="primary big" onClick={begin}>
-                Arrive at the patient (start the clock)
-              </button>
+              <div className="sr-start">
+                {cemcapAt == null ? (
+                  <button className="primary big" onClick={startCemcap}>
+                    Start CEMCAP (starts the total clock)
+                  </button>
+                ) : (
+                  <p className="sr-cemcap">✓ CEMCAP started. Say it out loud, then arrive.</p>
+                )}
+                <button className={`big ${cemcapAt != null ? 'primary' : ''}`} onClick={begin}>
+                  Arrive at the patient (starts the scenario clock)
+                </button>
+                <p className="sr-note">Anything timed in the case counts from arrival.</p>
+              </div>
             )}
           </div>
           {started && (
@@ -462,6 +496,7 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
           )}
         </aside>
       </div>
+      {showTips && <SoloTips onClose={() => setShowTips(false)} />}
     </div>
   );
 }

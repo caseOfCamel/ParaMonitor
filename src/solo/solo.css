@@ -131,6 +131,39 @@ button.small {
   font-weight: 700;
   font-size: 18px;
 }
+.sr-clocks {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+.sr-clock-l {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.sr-clock-total {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-right: 4px;
+}
+.sr-start {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sr-start .sr-note {
+  margin: 0;
+}
+.sr-cemcap {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(80, 200, 120, 0.12);
+  color: var(--text, inherit);
+  font-weight: 600;
+}
 .sr-badge {
   background: #3a2a10;
   color: var(--warn);
@@ -701,4 +734,85 @@ button.small {
   margin-top: 8px;
   font-family: ui-monospace, monospace;
   font-size: 12px;
+}
+
+/* ---------- solo tips ---------- */
+.st-panel {
+  width: min(560px, 100%);
+}
+.st-list {
+  gap: 9px !important;
+}
+.st-list li {
+  line-height: 1.4;
+}
+.st-phrases {
+  margin: 0 0 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.st-phrases summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.st-group h4 {
+  margin: 10px 0 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.st-group p,
+.st-more {
+  margin: 0;
+  font-size: 13px;
+}
+.st-more {
+  margin-top: 10px;
+  color: var(--muted);
+}
+
+/* ---------- debrief: compare with the directive ---------- */
+.db-compare {
+  margin-top: 6px;
+  font-size: 13px;
+}
+.db-compare summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.db-compare table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+}
+.db-compare th,
+.db-compare td {
+  text-align: left;
+  vertical-align: top;
+  padding: 5px 6px;
+  border-top: 1px solid var(--line);
+}
+.db-compare thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+.db-compare tbody th {
+  width: 24%;
+  font-weight: 600;
+}
+.db-selfmark {
+  display: block;
+  margin-top: 4px;
+  font-weight: normal;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dc-own {
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 560px) {
+  .db-compare tbody th {
+    width: 30%;
+  }
 }

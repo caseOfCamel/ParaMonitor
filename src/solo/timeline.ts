@@ -43,6 +43,8 @@ function describe(ev: RunEvent, file: CaseFile): string {
       const fix = [ev.fix?.removed ? 'not what I meant, removed after the run' : '', ev.fix?.meant ? `I meant: ${intentLabel(ev.fix.meant)}, fixed after the run` : ''].filter(Boolean);
       return `You: "${ev.text}"${ev.outcome === 'chosen' ? ' (picked from did you mean)' : ''}${what}${fix.length ? ` [${fix.join('; ')}]` : ''}`;
     }
+    case 'arrive':
+      return ev.cemcapSec == null ? 'Arrived at the patient (CEMCAP not started)' : `Arrived at the patient (CEMCAP started ${fmtSec(ev.cemcapSec)} before)`;
     case 'end':
       return 'Scenario ended';
   }

@@ -3,7 +3,7 @@
  * at any point, and what was true about the patient then.
  */
 import type { Vitals } from '../shared/types';
-import { ACTIONS, ASSESSMENTS, QUESTIONS, type AssessmentId, type FactId, type QuestionId } from './catalog';
+import { ACTIONS, ASSESS_ALSO, ASSESSMENTS, QUESTIONS, type AssessmentId, type FactId, type QuestionId } from './catalog';
 import { ITEMS, type RevealRef } from './directives';
 import type { CaseFile, CaseState, Match, MeasuredVital, Patient, RunEvent } from './types';
 
@@ -55,7 +55,7 @@ function matchesEvent(m: Match, e: RunEvent): boolean {
   if ('anyOf' in m) return m.anyOf.some((x) => matchesEvent(x, e));
   if ('do' in m) return e.kind === 'do' && e.id === m.do;
   if ('ask' in m) return e.kind === 'ask' && e.id === m.ask;
-  if ('assess' in m) return e.kind === 'assess' && e.id === m.assess;
+  if ('assess' in m) return e.kind === 'assess' && (e.id === m.assess || !!ASSESS_ALSO[e.id]?.includes(m.assess));
   if ('measure' in m) return e.kind === 'measure' && e.vital === m.measure;
   if ('state' in m) return e.kind === 'state' && e.id === m.state;
   if ('prompt' in m) return e.kind === 'prompt' && e.id === m.prompt;
@@ -128,6 +128,7 @@ export class RunView {
       const e = this.events[i];
       const ref = e.kind === 'ask' ? `ask:${e.id}` : e.kind === 'assess' ? `assess:${e.id}` : e.kind === 'do' ? `do:${e.id}` : null;
       if (ref && (refs as string[]).includes(ref)) return true;
+      if (e.kind === 'assess' && ASSESS_ALSO[e.id]?.some((id) => (refs as string[]).includes(`assess:${id}`))) return true;
     }
     return false;
   }

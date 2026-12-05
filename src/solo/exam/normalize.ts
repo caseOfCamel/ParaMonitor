@@ -9,6 +9,13 @@
 const TERMS: [RegExp, string][] = [
   // safety call-outs are not actions
   [/\b(i'?m|you'?re|we'?re|everybody'?s|everyone'?s|all|everyone|everybody|stand) clear\b/g, ' '],
+  [/\b(bystanders?|witness(es)?|onlookers?|any ?one (else )?(here|around|on scene|with (him|her|them|the patient))|any ?body (else )?(here|around|with (him|her|them))|who('s| is| else is) (here|around|on scene|with (him|her|them|the patient)))\b/g, ' bystander '],
+  // a shock assessment (cap refill and skin) is an exam step, never the AED's Shock or a CSM
+  [/\b(cap(illary)? refill,? (and|&) skin( colou?r| temp(erature)?| condition)*|skin( colou?r| temp(erature)?| condition)*,? (and|&) cap(illary)? refill)\b/g, ' shockassess '],
+  [/\b(shock (assessment|assess|check|exam|signs|survey)|(assess|assessing|check|checking|look|looking) for (signs of )?shock|signs (and symptoms )?of shock|(in|into) shock|perfusion (check|assessment|status)|(assess|assessing|check|checking) (the )?perfusion)\b/g, ' shockassess '],
+  // the primary survey's sweep for life threats, not a head-to-toe exam
+  [/\b(rapid (body|primary) (survey|check|sweep|scan|assessment|exam)|rapid survey|quick body (survey|check|sweep|scan)|(look|looking|check|checking|sweep|sweeping|scan|scanning) for (any )?(major|massive|severe|life[- ]?threatening|catastrophic) (bleed|bleeds|bleeding|hemorrhage|haemorrhage)|blood sweep|life[- ]?threat(s|ening)?( (assessment|check|sweep|survey|scan|exam))?)\b/g, ' lifethreat '],
+  [/\b(introduc(e|es|ed|ing|tions?)( (myself|ourselves|my ?self|us|me))?|my name('?s| is)( [a-z]+)?|we'?re (the |your )?paramedics|i'?m (a |the |your )?paramedic|i'?m ([a-z]+ )?(with|from) (the )?(ems|paramedics?|paramedic service|ambulance)|this is my partner)\b/g, ' introduce '],
   [/\b(turn|bump|crank|titrate|bring|go)\b([a-z0-9 .]{0,14}?)\bup\b|\bincrease\b/g, ' increase $2 '],
   [/\b(turn|bring|titrate|drop|go)\b([a-z0-9 .]{0,14}?)\bdown\b|\b(decrease|lower|reduce)\b/g, ' decrease $2 '],
   [/\b(swap|switch|change|trade|rotate|take over)( out| off)?\b/g, ' switch '],
@@ -16,6 +23,8 @@ const TERMS: [RegExp, string][] = [
   [/\b(lights and sirens|code 4|emergent(ly)?|priority 4|urgent(ly)?|rapid(ly)?|asap)\b/g, ' urgent '],
   [/\b(last (menstrual )?period|lmp|menstrual|pregnant|pregnancy|expecting)\b/g, ' pregnancy '],
   [/\b(every ?day|daily|regularly|on a regular basis)\b/g, ' daily '],
+  // "last" with anything about eating or drinking is the last oral intake, not a last dose
+  [/\blast\b[a-z' ]{0,30}?\b(eat|ate|eaten|eating|drink|drank|drunk|drinking|food|meal|consume|consumed|consuming|oral|intake|snack)\b|\b(ate|eaten|drank|consumed) last\b/g, ' lastoral '],
   [/\b(last time you took|last took|last dose|last used)\b/g, ' lastdose '],
   [/\b(sweaty|diaphoretic|clammy|pale|pallor|cyanotic|cyanosis|mottled|flushed|grey|gray|ashen)\b/g, ' skinsign '],
   [/\b(radial|carotid|brachial|femoral|pedal)( pulse)?\b/g, ' pulse '],
@@ -55,7 +64,7 @@ const TERMS: [RegExp, string][] = [
   [/\b(csms?|cms|circulation sensation (and )?motor|distal pulses?|cap(illary)? refill|sensation and movement|pms)\b/g, ' csm '],
   [/\b(gcs|glasgow( coma scale)?)\b/g, ' gcs '],
   [/\b(locs?|loas?|level of (consciousness|awareness|alertness)|avpu|mental status|alert and oriented|a ?(&|and) ?o( ?x ?[1-4])?|aox[1-4]|orient(ed|ation))\b/g, ' loa '],
-  [/\b(head[- ]to[- ]toe|secondary (survey|assessment)|full body (exam|check|sweep|assessment)|rapid (body|trauma) (scan|assessment|exam)|blood sweep|dcap ?btls|dcapbtls|rapid trauma)\b/g, ' headtotoe '],
+  [/\b(head[- ]to[- ]toe|secondary (survey|assessment)|full body (exam|check|sweep|assessment)|rapid trauma (scan|assessment|exam)|dcap ?btls|dcapbtls|rapid trauma)\b/g, ' headtotoe '],
   [/\b(scene (size[- ]?up|survey|safe(ty)?|assessment)|bsi|ppe|gloves?|is (the )?scene safe|scene)\b/g, ' scene '],
   [/\b(cpr|chest compressions?|compressions?)\b/g, ' cpr '],
   // history
@@ -88,7 +97,7 @@ const STOP = new Set(
     'to of in on at for with from by about into onto over up down out as so then just now okay ok alright right um uh uhm er hmm ' +
     'please quickly quick going gonna wanna want need needs needed like go get got gotta grab why some any anything something all also too very really ' +
     'me my mine our ours ma am sir maam miss mister mr mrs ms buddy friend partner patient pt there here what whats which who ' +
-    'tell know think see make sure take taking put putting place placing keep and or but if us today'
+    'tell know think see make sure take taking put putting place placing keep and or but if us today hi hello hey'
   ).split(' '),
 );
 

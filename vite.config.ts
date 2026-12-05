@@ -3,13 +3,13 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { versionFromSubjects } from './src/shared/appVersion';
 
-/** "v1.<last merged PR>" from git, so the label updates itself on every deploy. */
+/** "v2.<merged PRs since #34>" from git (see src/shared/appVersion.ts), so the label updates itself on every deploy. */
 function appVersion(): string {
   try {
-    const log = execSync('git log -n 200 --format=%s', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const log = execSync('git log -n 2000 --format=%s', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     return versionFromSubjects(log.split('\n').filter(Boolean));
   } catch {
-    return 'v1';
+    return 'v2';
   }
 }
 

@@ -27,6 +27,11 @@ export interface DirectiveAttempt {
   contraindications: { fact: FactId; present: boolean; how?: 'asked' | 'medlist' | 'exam' }[];
   /** The student's decision. */
   give: boolean;
+  /**
+   * Exam mode: what the student typed that the app couldn't place, kept as written. Never
+   * blocks the check; the student compares it with the directive in the debrief.
+   */
+  words?: { indication?: string; conditions?: string[]; contraindications?: string[] };
   /** The 5 rights. Required when give is true. Time is the event's own time. */
   rights?: {
     patient: boolean;
@@ -54,6 +59,11 @@ export type RunEvent =
    * app made of it. The steps it acted on follow as their own events.
    */
   | { t: number; kind: 'said'; text: string; outcome: SaidOutcome; intents: string[]; fix?: SaidFix }
+  /**
+   * Solo: arrival at the patient, always at t = 0 (every case time counts from arrival).
+   * `cemcapSec` is how long the CEMCAP ran before it; null when it wasn't started.
+   */
+  | { t: number; kind: 'arrive'; cemcapSec: number | null }
   | { t: number; kind: 'end' };
 
 /**
@@ -183,7 +193,11 @@ export interface CaseFile {
   patient: Patient;
   /** Answers to the questions the student can ask. Unlisted questions get a neutral reply. */
   answers: Partial<Record<QuestionId, string>>;
-  /** Exam findings at baseline. */
+  /**
+   * Exam findings at baseline. Two keys work differently: `shock` holds only the cap refill (the
+   * shock assessment shows the skin finding with it), and `life_threats` holds only what threatens
+   * life (a rapid body survey reveals nothing else; unset means none found).
+   */
   findings: Partial<Record<AssessmentId, string>>;
   /** Facts that are true at baseline. Anything unset is false. */
   facts: Partial<Record<FactId, boolean>>;

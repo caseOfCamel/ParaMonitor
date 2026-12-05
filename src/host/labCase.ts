@@ -61,8 +61,11 @@ export function sheetFindings(file: CaseFile, variation: string | null, stateId:
   const base = resolveCase(file, variation).findings;
   const s = caseState(file, stateId);
   const merged: Partial<Record<AssessmentId, string>> = { ...base, ...(s === file.states[0] ? {} : s.findings) };
-  return (Object.keys(ASSESSMENTS) as AssessmentId[]).filter((k) => merged[k]).map((k) => ({ label: ASSESSMENTS[k], text: merged[k]! }));
+  return (Object.keys(ASSESSMENTS) as AssessmentId[]).filter((k) => merged[k]).map((k) => ({ label: SHEET_LABEL[k] ?? ASSESSMENTS[k], text: merged[k]! }));
 }
+
+/** On the instructor's sheet these keys hold one part of the check, so they're named for it. */
+const SHEET_LABEL: Partial<Record<AssessmentId, string>> = { shock: 'Cap refill', life_threats: 'Life threats (rapid body survey)' };
 
 /** Answers to give when the learners ask, in the catalog's order, with the variation applied. */
 export function sheetAnswers(file: CaseFile, variation: string | null): SheetRow[] {

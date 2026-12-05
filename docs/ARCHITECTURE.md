@@ -332,6 +332,27 @@ understood lines (time, the student's words, why, and what they said they meant)
 number and app version, as tab-separated text. No other case content. Falls back to a selectable
 text box when the clipboard is blocked.
 
+### v2.1 additions
+
+* **CEMCAP and two clocks.** The run screen has *Start CEMCAP* (starts the total clock, before
+  arrival) and *Arrive at the patient* (t = 0 for everything in the case: rules, timed updates,
+  time targets and hints). Arrival is logged as `{ kind: 'arrive', cemcapSec }` (`null` when the
+  CEMCAP wasn't started). `cemcapResult()` in `src/cases/debrief.ts` turns it into a built-in
+  "CEMCAP started before arrival" target (missed when null); `runTimes()` gives total and
+  on-scene times for the debrief, PDF and CSV. Case self-tests have no arrival event, so they
+  never get this target.
+* **New catalog steps.** `do:introduce` (a noted step), `assess:shock` (shock assessment: shows
+  the skin finding plus the case's `findings.shock`, which holds only the cap refill; it also
+  counts as `assess:skin` through `ASSESS_ALSO`, never as CSM or the AED Shock) and
+  `assess:life_threats` (rapid body survey: shows only `findings.life_threats`, else "No life
+  threats found"; not a head-to-toe). Case states can override both.
+* **Mic clean-up.** `src/solo/exam/heard.ts` fixes misheard paramedic words before they show in
+  the box (`fixHeard`): a mishearing list, spelled-out letters, and near misses of drug and kit
+  names. Shared vocabulary only, never the current case's.
+* **Tips and What's new.** `src/solo/SoloTips.tsx` (before the first case, then from a Tips
+  button; its phrase list is tested to match). `src/shared/whatsNew.ts` + `WhatsNew.tsx`: a chip
+  on the main menu and host header, once per release per device, never for brand-new devices.
+
 ## 7. Lab scenarios on the instructor panel
 
 - The **Lab Scenarios** card opens with school sign-in, like solo practice (`useSchoolCases` in `src/cases/loadCourse.ts`). Locked, it links to `#/signin/host` in a new tab so the room stays open; the card opens by itself once sign-in finishes in any tab.

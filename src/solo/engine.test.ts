@@ -128,3 +128,28 @@ describe('monitor events', () => {
     expect(fromMonitorEvent({ type: 'charge', detail: 'Charging to 200 J' }, 30)).toBeNull();
   });
 });
+
+describe('v2.1 exam steps', () => {
+  const vitals = { hr: 110, spo2: 97, sys: 110, dia: 70, rr: 20, etco2: 35, temp: 36.6 };
+  it('a shock assessment shows the skin and the cap refill, and counts as the skin check', () => {
+    const e = new SoloEngine(fictionalLegBleed);
+    expect(e.finding('shock', vitals, true)).toBe('Skin: Pale and cool. Cap refill: Over 2 seconds.');
+    e.record({ t: 5, kind: 'assess', id: 'shock' });
+    const run = new RunView(e.c, e.events);
+    expect(run.find({ assess: 'skin' })).toBeGreaterThanOrEqual(0);
+    expect(run.find({ assess: 'csm' })).toBe(-1);
+    expect(run.revealedBefore(['assess:skin'], 99)).toBe(true);
+  });
+  it('a rapid body survey shows only the life threats, and follows the patient state', () => {
+    const e = new SoloEngine(fictionalLegBleed);
+    expect(e.finding('life_threats', vitals, true)).toBe('Right thigh: deep laceration, bleeding steadily.');
+    e.record({ t: 30, kind: 'do', id: 'tourniquet' });
+    expect(e.finding('life_threats', vitals, true)).toBe('Right thigh: tourniquet on, bleeding controlled.');
+    const run = new RunView(e.c, [{ t: 5, kind: 'assess', id: 'life_threats' }]);
+    expect(run.find({ assess: 'head_to_toe' })).toBe(-1);
+  });
+  it('says "no life threats" when the case lists none', () => {
+    const e = new SoloEngine(fictionalWheeze);
+    expect(e.finding('life_threats', vitals, true)).toBe('No life threats found.');
+  });
+});
