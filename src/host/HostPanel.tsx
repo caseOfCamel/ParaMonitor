@@ -716,20 +716,20 @@ export function HostPanel({ backend, code }: Props) {
   // Without the course code: the original layout. With it: lab scenarios in the middle, no presets.
   const columns: string[][] = unlocked
     ? [
-        ['vitals', 'procedures', 'shock', 'rhythm'],
+        ['vitals', 'procedures', 'brand', 'shock', 'rhythm'],
         ['lab', 'sheet'],
-        ['learners', 'brand', 'notes', 'log'],
+        ['learners', 'notes', 'log'],
       ]
     : [
-        ['vitals', 'procedures', 'lab', 'presets'],
+        ['vitals', 'procedures', 'brand', 'lab', 'presets'],
         ['notes'],
-        ['brand', 'learners', 'shock', 'rhythm', 'log'],
+        ['learners', 'shock', 'rhythm', 'log'],
       ];
   const tabs: Record<PhoneTab, string[]> = {
-    patient: ['vitals', 'procedures'],
+    patient: ['vitals', 'procedures', 'brand'],
     case: unlocked ? ['lab', 'sheet'] : ['lab', 'presets'],
     notes: ['notes', 'log'],
-    setup: ['learners', 'brand', 'shock', 'rhythm'],
+    setup: ['learners', 'shock', 'rhythm'],
   };
 
   return (
