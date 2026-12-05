@@ -178,6 +178,70 @@ input[type='range'] {
   font-size: 14px;
   flex: 1;
 }
+.school-strip {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-size: 14px;
+}
+.school-strip > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.school-strip span,
+.school-strip.muted {
+  color: var(--muted);
+}
+.school-strip button {
+  flex: none;
+}
+.signin h2 {
+  margin: 4px 0 0;
+}
+.signin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.signin-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.signin-who span {
+  color: var(--muted);
+}
+.signin-tips {
+  text-align: left;
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0;
+  padding-left: 18px;
+}
+div.signin-tips {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+div.signin-tips p {
+  margin: 0 0 6px;
+}
+.signin-tips b {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
 .code-input,
 .name-input {
   font-size: 26px;
@@ -1164,10 +1228,15 @@ details summary {
 .lab-unlock p {
   margin: 0 0 8px;
 }
-.lab-unlock input {
-  flex: 1 1 140px;
-  min-width: 0;
-  text-transform: uppercase;
+.lab-signin {
+  display: inline-block;
+  background: var(--accent-2);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 6px 12px;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
 }
 .cs-title {
   font-size: 15px;

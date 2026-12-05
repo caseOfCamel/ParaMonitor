@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { CATEGORIES, type CategoryId } from '../cases/catalog';
-import { normalizeAccessCode, type CourseCases } from '../cases/course';
-import { COURSE_CODE_KEY, initialCourse, loadCourse, rememberCourse, type Course } from '../cases/loadCourse';
+import type { CourseCases } from '../cases/course';
+import { useSchoolCases, type Course } from '../cases/loadCourse';
 import type { CaseFile, RunEvent } from '../cases/types';
 import { navigate } from '../nav';
 import type { SkinId } from '../shared/types';
@@ -30,24 +30,10 @@ export interface Attempt {
   key: number;
 }
 
-export function SoloPage({ backend }: { backend: SyncBackend }) {
-  const [course, setCourse] = useState<Course>(initialCourse);
+export function SoloPage(_props: { backend: SyncBackend }) {
+  const { course } = useSchoolCases();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [result, setResult] = useState<{ attempt: Attempt; events: RunEvent[] } | null>(null);
-
-  // a remembered code loads straight away
-  useEffect(() => {
-    if (course.status !== 'loading') return;
-    let alive = true;
-    void loadCourse(backend, course.code).then((c) => {
-      if (!alive) return;
-      rememberCourse(c);
-      setCourse(c);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [backend, course]);
 
   const start = useCallback((a: Omit<Attempt, 'key'>) => {
     rememberAttempt(a.file.id);
@@ -79,65 +65,38 @@ export function SoloPage({ backend }: { backend: SyncBackend }) {
       />
     );
 
-  if (course.status === 'ready')
-    return (
-      <Picker
-        code={course.code}
-        course={course.course}
-        onStart={start}
-        onChangeCode={() => {
-          localStorage.removeItem(COURSE_CODE_KEY);
-          setCourse({ status: 'none' });
-        }}
-      />
-    );
+  if (course.status === 'ready') return <Picker schoolName={course.school.name} course={course.course} onStart={start} />;
 
-  return (
-    <CodeGate
-      busy={course.status === 'loading'}
-      error={course.status === 'error' ? course.message : null}
-      onSubmit={(code) => setCourse({ status: 'loading', code })}
-    />
-  );
+  return <SignInGate course={course} />;
 }
 
-function CodeGate({ busy, error, onSubmit }: { busy: boolean; error: string | null; onSubmit: (code: string) => void }) {
-  const [code, setCode] = useState('');
+/** Solo practice needs the school sign-in: it opens the course cases. */
+function SignInGate({ course }: { course: Exclude<Course, { status: 'ready' }> }) {
   return (
     <div className="landing">
-      <form
-        className="landing-card narrow solo-gate"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const c = normalizeAccessCode(code);
-          if (c) onSubmit(c);
-        }}
-      >
+      <div className="landing-card narrow solo-gate">
         <h2>Solo practice</h2>
-        <p className="tag">Enter your course code to open the course cases. This device will remember it.</p>
-        <input
-          className="code-input"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="Course code"
-          autoCapitalize="characters"
-          autoComplete="off"
-          aria-label="Course code"
-          disabled={busy}
-        />
-        <button className="primary big" type="submit" disabled={busy || !normalizeAccessCode(code)}>
-          {busy ? 'Checking…' : 'Open cases'}
-        </button>
-        {error && <p className="error">{error}</p>}
+        {course.status === 'loading' ? (
+          <p className="tag">Opening your course cases…</p>
+        ) : course.status === 'error' ? (
+          <p className="error">{course.message}</p>
+        ) : (
+          <>
+            <p className="tag">Solo practice uses your course cases. Sign in with your school email to open them. This device stays signed in.</p>
+            <button className="primary big" onClick={() => navigate('/signin/solo')}>
+              Sign in with school email
+            </button>
+          </>
+        )}
         <button type="button" className="ghost" onClick={() => navigate('/')}>
           Main menu
         </button>
-      </form>
+      </div>
     </div>
   );
 }
 
-function Picker({ code, course, onStart, onChangeCode }: { code: string; course: CourseCases; onStart: (a: Omit<Attempt, 'key'>) => void; onChangeCode: () => void }) {
+function Picker({ schoolName, course, onStart }: { schoolName: string; course: CourseCases; onStart: (a: Omit<Attempt, 'key'>) => void }) {
   const [skin, setSkin] = useState<SkinId>(() => (localStorage.getItem(SKIN_KEY) === 'lp15' ? 'lp15' : 'xseries'));
   const [hints, setHints] = useState(false);
   // no default: the student picks Practice or Exam before every case
@@ -156,10 +115,7 @@ function Picker({ code, course, onStart, onChangeCode }: { code: string; course:
         <div className="sp-head">
           <h2>Solo practice</h2>
           <span className="sp-course">
-            Course <b>{code}</b> · {cases.length} case{cases.length === 1 ? '' : 's'}
-            <button className="ghost small" onClick={onChangeCode}>
-              Change code
-            </button>
+            <b>{schoolName}</b> · {cases.length} case{cases.length === 1 ? '' : 's'}
           </span>
         </div>
 

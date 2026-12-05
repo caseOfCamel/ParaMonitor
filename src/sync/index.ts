@@ -1,27 +1,19 @@
+import { firebaseOptions, useLocalDemo } from '../firebaseConfig';
 import type { SyncBackend } from './backend';
 import { LocalBackend } from './localBackend';
 
-const env = import.meta.env;
-
-export const firebaseConfigured = Boolean(env.VITE_FIREBASE_API_KEY && env.VITE_FIREBASE_DATABASE_URL);
+export { firebaseConfigured } from '../firebaseConfig';
 
 let instance: Promise<SyncBackend> | null = null;
 
-/** Firebase when configured (or forced with ?sync=firebase), otherwise the local demo backend. */
+/** Firebase when configured (unless the address has ?sync=local), otherwise the local demo backend. */
 export function getBackend(): Promise<SyncBackend> {
   if (!instance) {
-    const forceLocal = new URLSearchParams(location.search).get('sync') === 'local';
     instance = (async () => {
       let b: SyncBackend;
-      if (firebaseConfigured && !forceLocal) {
+      if (!useLocalDemo()) {
         const { FirebaseBackend } = await import('./firebaseBackend');
-        b = new FirebaseBackend({
-          apiKey: env.VITE_FIREBASE_API_KEY,
-          authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
-          databaseURL: env.VITE_FIREBASE_DATABASE_URL,
-          projectId: env.VITE_FIREBASE_PROJECT_ID,
-          appId: env.VITE_FIREBASE_APP_ID,
-        });
+        b = new FirebaseBackend(firebaseOptions());
       } else {
         b = new LocalBackend();
       }

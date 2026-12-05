@@ -1,5 +1,4 @@
-import { useState, type FormEvent } from 'react';
-import { normalizeAccessCode } from '../cases/course';
+import { useState } from 'react';
 import type { Course } from '../cases/loadCourse';
 import type { CaseFile } from '../cases/types';
 import { searchCases } from '../solo/picker';
@@ -10,22 +9,20 @@ interface Props {
   course: Course;
   loaded: CaseFile | null;
   stateLabel: string | null;
-  onUnlock: (code: string) => void;
-  onForget: () => void;
   onLoad: (file: CaseFile) => void;
   onUnload: () => void;
 }
 
 /**
- * The course's lab scenarios. Locked: a code box (the same code as solo practice, remembered on
- * this device). Unlocked: the cases by category with a search box; once one is loaded the card
+ * The course's lab scenarios. Locked: a button to the school sign-in, in a new tab so this room
+ * stays open; the card opens by itself once sign-in finishes in any tab. Unlocked: the cases by category with a search box; once one is loaded the card
  * shrinks to one line.
  */
-export function LabScenarios({ course, loaded, stateLabel, onUnlock, onForget, onLoad, onUnload }: Props) {
+export function LabScenarios({ course, loaded, stateLabel, onLoad, onUnload }: Props) {
   const [browsing, setBrowsing] = useState(false);
   const [q, setQ] = useState('');
 
-  if (course.status !== 'ready') return <LockedCard course={course} onUnlock={onUnlock} />;
+  if (course.status !== 'ready') return <LockedCard course={course} />;
 
   const cases = course.course.cases;
   if (loaded && !browsing)
@@ -87,8 +84,8 @@ export function LabScenarios({ course, loaded, stateLabel, onUnlock, onForget, o
       <p className="lab-foot">
         Loading a case fills the vitals and rhythm, sets the AED to follow the rhythm, and opens the Case sheet. Procedures start unticked.
       </p>
-      <div className="row lab-foot-row">
-        {loaded && (
+      {loaded && (
+        <div className="row lab-foot-row">
           <button
             className="ghost"
             onClick={() => {
@@ -98,35 +95,32 @@ export function LabScenarios({ course, loaded, stateLabel, onUnlock, onForget, o
           >
             Close case sheet
           </button>
-        )}
-        <button className="ghost" onClick={onForget} title="Forget the course code on this device (solo practice too)">
-          Forget code
-        </button>
-      </div>
+        </div>
+      )}
     </section>
   );
 }
 
-function LockedCard({ course, onUnlock }: { course: Course; onUnlock: (code: string) => void }) {
-  const [code, setCode] = useState('');
+function LockedCard({ course }: { course: Exclude<Course, { status: 'ready' }> }) {
   const busy = course.status === 'loading';
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const c = normalizeAccessCode(code);
-    if (c) onUnlock(c);
-  };
   return (
-    <Collapsible title="Lab Scenarios" defaultOpen={course.status === 'error'} summary={<span className="muted">{busy ? 'Opening…' : 'Needs the course code'}</span>}>
-      <form className="lab-unlock" onSubmit={submit}>
-        <p className="muted">Enter the course code to run the course's lab scenarios. This device will remember it.</p>
-        <div className="row">
-          <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Course code" aria-label="Course code" autoCapitalize="characters" autoComplete="off" spellCheck={false} />
-          <button className="primary" type="submit" disabled={busy || !normalizeAccessCode(code)}>
-            {busy ? 'Opening…' : 'Unlock'}
-          </button>
-        </div>
-        {course.status === 'error' && <p className="pending-note">{course.message}</p>}
-      </form>
+    <Collapsible title="Lab Scenarios" defaultOpen={course.status === 'error'} summary={<span className="muted">{busy ? 'Opening…' : 'Needs school sign-in'}</span>}>
+      <div className="lab-unlock">
+        {course.status === 'error' ? (
+          <p className="pending-note">{course.message}</p>
+        ) : busy ? (
+          <p className="muted">Opening your course cases…</p>
+        ) : (
+          <>
+            <p className="muted">Sign in with your school email to run your course's lab scenarios. Sign-in opens in a new tab, so this room stays open, and this card opens by itself once you're signed in.</p>
+            <div className="row">
+              <a className="lab-signin" href={`${location.pathname}${location.search}#/signin/host`} target="_blank" rel="noopener">
+                Sign in with school email
+              </a>
+            </div>
+          </>
+        )}
+      </div>
     </Collapsible>
   );
 }

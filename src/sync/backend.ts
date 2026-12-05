@@ -42,12 +42,6 @@ export interface SyncBackend {
    * (the learner pressed Leave) also marks them offline; for an ended room nothing is written.
    */
   leaveRoom(code: string, opts?: { stillOpen?: boolean }): void;
-
-  /**
-   * Solo practice: the course's case files stored under its access code, or null when there is
-   * no course with that code. Only reads the one code asked for; codes can't be listed.
-   */
-  getCourseCases(accessCode: string): Promise<unknown>;
 }
 
 /** Letters only, without I and O (easily misread); 24^4 ≈ 330,000 codes. */

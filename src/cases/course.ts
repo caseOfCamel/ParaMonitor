@@ -1,7 +1,7 @@
 /**
  * Moving case files between the private case folder, the database and the app.
  *
- * The database stores a course's cases at courses/<access code>/cases/<key>, where the key is
+ * The database stores a school's cases at schools/<school key>/cases/<key>, where the key is
  * the case number with dashes ("1.12.1" → "1-12-1"), because database keys can't contain dots.
  * The self-test runs are removed before upload: they are only for checking the case.
  */
@@ -63,9 +63,4 @@ export function compareCaseIds(a: string, b: string): number {
     if (d) return d;
   }
   return 0;
-}
-
-/** Access codes: letters, digits and underscores (they become a database key). */
-export function normalizeAccessCode(input: string): string {
-  return input.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '');
 }

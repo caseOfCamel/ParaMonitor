@@ -185,9 +185,4 @@ export class FirebaseBackend implements SyncBackend {
   async clearEvents(code: string): Promise<void> {
     await remove(ref(this.db, `rooms/${code}/events`));
   }
-
-  async getCourseCases(accessCode: string): Promise<unknown> {
-    const snap = await get(ref(this.db, `courses/${accessCode}/cases`));
-    return snap.exists() ? snap.val() : null;
-  }
 }
