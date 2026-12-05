@@ -33,7 +33,7 @@ export interface SchoolUser {
  */
 export interface SchoolAuth {
   readonly kind: 'firebase' | 'local';
-  /** The address the sign-in emails come from, for the "check Junk" tip. */
+  /** The address the sign-in emails come from, for the "it will be in Junk" note. */
   readonly sender: string;
   /** Calls back with the signed-in user (or null) once known, and on every change, in any tab. */
   onUser(cb: (user: SchoolUser | null) => void): Unsubscribe;

@@ -103,14 +103,15 @@ export function SignInPage({ from }: { from: ReturnTo }) {
     const demo = auth.demoLink?.();
     return (
       <Card>
-        <h2>Check your email</h2>
+        <h2>Check your Junk folder</h2>
         <p className="tag">
           We sent a sign-in link to <b>{pending.email}</b>.
         </p>
+        <div className="signin-junk" role="note">
+          The email <b>will be in your Junk folder</b>, not your inbox. It takes about <b>15 to 30 seconds</b> to arrive. Open Junk and look for the email
+          from <b>{auth.sender}</b>.
+        </div>
         <ul className="signin-tips">
-          <li>
-            Look in <b>Junk</b> too. It comes from <b>{auth.sender}</b>.
-          </li>
           <li>Open the link on this device, in this browser, to sign in here.</li>
         </ul>
         {demo && (
@@ -144,7 +145,7 @@ export function SignInPage({ from }: { from: ReturnTo }) {
     <Card>
       <form className="signin-form" onSubmit={send}>
         <h2>School sign-in</h2>
-        <p className="tag">Sign in with your school email to open your course cases in Solo practice and Lab Scenarios. No password: we email you a link.</p>
+        <p className="tag">Sign in with your school email to open your course cases in Solo practice and Lab Scenarios. No password: we email you a link, and it will land in your <b>Junk</b> folder in about 15 to 30 seconds.</p>
         <input
           className="name-input"
           type="email"
