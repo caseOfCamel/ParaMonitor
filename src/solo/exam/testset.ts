@@ -28,7 +28,7 @@ export const SINGLE: [string, IntentKey][] = [
   ['ventilate with the pocket mask', 'do:pocket_mask'], ['use the pocket mask for breaths', 'do:pocket_mask'], ['pocket mask ventilations', 'do:pocket_mask'],
   ['start bagging him', 'do:bvm'], ['assist with BVM', 'do:bvm'], ['bag valve mask', 'do:bvm'], ['ventilate at 1 every 6 seconds with the bag', 'do:bvm'], ['give him breaths with the BVM', 'do:bvm'], ['bag her', 'do:bvm'],
   ['nasal prongs at 4 litres', 'do:o2_nc'], ['put on nasal cannula', 'do:o2_nc'], ['NC 2 lpm', 'do:o2_nc'], ['oxygen via nasal cannula', 'do:o2_nc'],
-  ['NRB 15 litres', 'do:o2_nrb'], ['put a non-rebreather on her', 'do:o2_nrb'], ['apply O2 by non rebreather', 'do:o2_nrb'], ['get her on some oxygen', 'do:o2_nrb'], ['high flow O2 please', 'do:o2_nrb'], ['O2 at 15 L by NRB', 'do:o2_nrb'],
+  ['NRB 15 litres', 'do:o2_nrb'], ['put a non-rebreather on her', 'do:o2_nrb'], ['apply O2 by non rebreather', 'do:o2_nrb'], ['get her on some oxygen', 'do:o2'], ['high flow O2 please', 'do:o2_nrb'], ['O2 at 15 L by NRB', 'do:o2_nrb'],
   ['take off the oxygen', 'do:o2_stop'], ['turn the O2 off', 'do:o2_stop'], ['stop oxygen', 'do:o2_stop'],
   ["let's slow down your breathing", 'do:coach_breathing'], ['coach him to breathe slowly', 'do:coach_breathing'], ['breathe in slowly with me', 'do:coach_breathing'], ['calm her and coach her breathing', 'do:coach_breathing'],
   ['increase CPAP to 7.5', 'do:cpap_pressure'], ['titrate CPAP up', 'do:cpap_pressure'], ['bump the CPAP up', 'do:cpap_pressure'], ['turn CPAP down to 5', 'do:cpap_pressure'],
@@ -104,7 +104,7 @@ export const SLIPS: [string, IntentKey][] = [
   ['respirashuns', 'assess:breathing'], ['pupls', 'assess:pupils'], ['glucometre', 'assess:bgl'],
   ['epinepherine', 'give:epinephrine'], ['ibuprophen', 'give:ibuprofen'], ['acetaminofen', 'give:acetaminophen'], ['dexamethazone', 'give:dexamethasone'],
   ['uh okay can you tell me um what medications you take', 'ask:medications'], ['so um are you allergic to anything', 'ask:allergies'], ["okay I'm going to listen to your chest now", 'assess:auscultate'], ["alright I'm just gonna check your pulse", 'assess:pulse'],
-  ["I'm going to put some oxygen on you", 'do:o2_nrb'], ["we're gonna call for backup", 'do:backup'],
+  ["I'm going to put some oxygen on you", 'do:o2'], ["we're gonna call for backup", 'do:backup'],
 ];
 
 /** Lines that should not act on anything. */

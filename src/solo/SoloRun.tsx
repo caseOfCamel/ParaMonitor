@@ -45,7 +45,7 @@ function initialScenario(file: CaseFile, skin: SkinId, now: number): Scenario {
 }
 
 const GROUPS: { title: string; actions: ActionId[] }[] = [
-  { title: 'Airway and breathing', actions: ['position', 'suction', 'clear_fbao', 'opa', 'npa', 'pocket_mask', 'bvm', 'o2_nc', 'o2_nrb', 'coach_breathing'] },
+  { title: 'Airway and breathing', actions: ['position', 'suction', 'clear_fbao', 'opa', 'npa', 'pocket_mask', 'bvm', 'o2', 'o2_nc', 'o2_nrb', 'coach_breathing'] },
   { title: 'Bleeding and trauma', actions: ['direct_pressure', 'hemostatic', 'tourniquet', 'stabilize_object', 'moist_dressing', 'eye_shield', 'splint', 'smr'] },
   { title: 'Talk, calls and transport', actions: ['introduce', 'backup', 'transport', 'notify'] },
 ];
@@ -255,7 +255,7 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
       const down = toClause(step.text).tokens.includes('decrease');
       return setCpap(step.value?.value ?? at + (down ? -1 : 1) * CPAP_TITRATION.step);
     }
-    if ((a === 'o2_nrb' || a === 'o2_nc') && step.value) {
+    if ((a === 'o2_nrb' || a === 'o2_nc' || a === 'o2') && step.value) {
       record({ t, kind: 'do', id: a, value: step.value.value });
       return say({ t, kind: 'note', title: 'Done', text: `${ACTIONS[a]} at ${step.value.value} L/min` });
     }
