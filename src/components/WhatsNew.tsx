@@ -1,13 +1,25 @@
 import { useEffect, useState } from 'react';
-import { hasNews, markNewsSeen, NEWS } from '../shared/whatsNew';
+import { hasNews, markNewsSeen, NEWS, OPEN_NEWS_EVENT } from '../shared/whatsNew';
+import { navigate } from '../nav';
 
 /**
- * A small "New in v2.1" chip. Opening it shows the panel; opening or closing it (×) hides the
- * chip for good on this device, until the next release with news.
+ * "What's new" popup: opens by itself once per release for people who used the app before
+ * (centred on desktop, a bottom sheet on phones). It counts as seen as soon as it shows, so a
+ * reload doesn't bring it back. The version label reopens it (see VersionTag `news`).
+ * `actions` adds a "Try it" link per item (main menu only: the host screen keeps you in the room).
  */
-export function WhatsNew({ className = '' }: { className?: string }) {
-  const [show, setShow] = useState(() => hasNews());
-  const [open, setOpen] = useState(false);
+export function WhatsNew({ actions = false }: { actions?: boolean }) {
+  const [open, setOpen] = useState(() => hasNews());
+
+  useEffect(() => {
+    if (open) markNewsSeen();
+  }, [open]);
+
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_NEWS_EVENT, show);
+    return () => window.removeEventListener(OPEN_NEWS_EVENT, show);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -16,51 +28,47 @@ export function WhatsNew({ className = '' }: { className?: string }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  if (!show && !open) return null;
-  const dismiss = () => {
-    markNewsSeen();
-    setShow(false);
-  };
+  if (!open) return null;
+  const close = () => setOpen(false);
 
   return (
-    <>
-      {show && (
-        <span className={`wn-chip ${className}`}>
-          <button
-            type="button"
-            className="wn-open"
-            onClick={() => {
-              setOpen(true);
-              dismiss();
-            }}
-          >
-            <span className="wn-dot" aria-hidden="true" />
-            New in {NEWS.version}
-          </button>
-          <button type="button" className="wn-x" aria-label="Hide what's new" title="Hide" onClick={dismiss}>
-            ×
-          </button>
-        </span>
-      )}
-      {open && (
-        <div className="wn-backdrop" onClick={() => setOpen(false)}>
-          <div className="wn-panel" role="dialog" aria-modal="true" aria-labelledby="wn-title" onClick={(e) => e.stopPropagation()}>
-            <h2 id="wn-title">What’s new in PAR2Monitor {NEWS.version}</h2>
-            <ul>
-              {NEWS.items.map((it) => (
-                <li key={it.title}>
-                  <b>{it.title}</b>
-                  <p>{it.text}</p>
-                  <p className="wn-where">{it.where}</p>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className="primary" autoFocus onClick={() => setOpen(false)}>
-              Got it
-            </button>
-          </div>
-        </div>
-      )}
-    </>
+    <div className="wn-backdrop" onClick={close}>
+      <div className="wn-pop" role="dialog" aria-modal="true" aria-labelledby="wn-title" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="wn-close" aria-label="Close what's new" onClick={close}>
+          ×
+        </button>
+        <div className="wn-badge">NEW</div>
+        <h2 id="wn-title">What’s new in PAR2Monitor</h2>
+        <ul>
+          {NEWS.items.map((it) => (
+            <li key={it.title}>
+              <span className="wn-icon" aria-hidden="true">
+                {it.icon}
+              </span>
+              <div>
+                <b>{it.title}</b>
+                <p>{it.text}</p>
+                {actions && (
+                  <button
+                    type="button"
+                    className="wn-link"
+                    onClick={() => {
+                      close();
+                      navigate(it.action.path);
+                    }}
+                  >
+                    {it.action.label} →
+                  </button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="primary big wn-got" autoFocus onClick={close}>
+          Got it
+        </button>
+        <p className="wn-foot">Shown once per update. Tap the version number to see it again.</p>
+      </div>
+    </div>
   );
 }

@@ -18,7 +18,6 @@ import { navigate } from '../nav';
 import { LogoMark } from '../components/Logo';
 import { VersionTag } from '../components/VersionTag';
 import { WhatsNew } from '../components/WhatsNew';
-import { WhatsNewMock, mockMode } from '../components/WhatsNewMock';
 import { PROCEDURES, doneProcedures, visibilityFor, type Procedure } from '../shared/procedures';
 import { BUILT_IN_PRESETS, loadUserPresets, presetFromScenario, saveUserPresets, type Preset } from './presets';
 import { NotesCard } from './NotesCard';
@@ -714,13 +713,13 @@ export function HostPanel({ backend, code }: Props) {
 
   return (
     <div className={`host ${phone ? 'host-phone' : ''}`} onPointerDown={() => audio.unlock()}>
-      {mockMode() && <WhatsNewMock where="host" />}
+      <WhatsNew />
       <header className="host-head">
         <div className="host-brand">
           <LogoMark size={46} title="PAR2Monitor" />
           <div>
             <div className="host-title">
-              Instructor panel <VersionTag /> {!mockMode() && <WhatsNew className="wn-host" />}
+              Instructor panel <VersionTag news />
             </div>
             <div className="host-sub">Training simulator. Not for clinical use.</div>
           </div>

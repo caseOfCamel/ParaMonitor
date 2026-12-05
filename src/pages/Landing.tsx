@@ -6,7 +6,6 @@ import { navigate } from '../nav';
 import { LogoFull } from '../components/Logo';
 import { VersionTag } from '../components/VersionTag';
 import { WhatsNew } from '../components/WhatsNew';
-import { WhatsNewMock, mockMode } from '../components/WhatsNewMock';
 import { useSchoolUser } from '../cases/loadCourse';
 
 export function Landing({ backend }: { backend: SyncBackend }) {
@@ -44,9 +43,7 @@ export function Landing({ backend }: { backend: SyncBackend }) {
   return (
     <div className="landing">
       <div className="landing-card">
-        {mockMode() === 'banner' && <WhatsNewMock where="landing" />}
-        {!mockMode() && <WhatsNew className="wn-landing" />}
-        {mockMode() && mockMode() !== 'banner' && <WhatsNewMock where="landing" />}
+        <WhatsNew actions />
         <LogoFull size={132} />
         <p className="tag">Monitor / defibrillator simulator for paramedic training</p>
         <p className="disclaimer">Training simulator only. Never use on patients.</p>
@@ -91,7 +88,7 @@ export function Landing({ backend }: { backend: SyncBackend }) {
           </p>
         )}
         <div className="landing-version">
-          PAR2Monitor <VersionTag />
+          PAR2Monitor <VersionTag news />
         </div>
       </div>
     </div>

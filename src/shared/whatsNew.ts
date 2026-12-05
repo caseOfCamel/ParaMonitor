@@ -1,35 +1,42 @@
 /**
- * "What's new": a small chip on the main menu and the instructor screen that people who used
- * the app before see once per release, until they open or close it. Brand-new users never see
- * it (everything is new to them). Remembered per device in localStorage.
+ * "What's new": a popup on the main menu and the instructor screen that people who used the app
+ * before see once per release, until they close it. Brand-new users never see it (everything is
+ * new to them). Remembered per device in localStorage. Tapping the version label reopens it.
  *
  * To announce a later release: change NEWS (its version and items). Releases with nothing to
- * announce leave NEWS alone, so the chip doesn't come back.
+ * announce leave NEWS alone, so the popup doesn't come back.
  */
 import { compareVersions } from './appVersion';
 
 export interface NewsItem {
+  icon: string;
   title: string;
   text: string;
-  /** Where to find it, in a few words. */
-  where: string;
+  /** A link to try it, shown on the main menu only. */
+  action: { label: string; path: string };
 }
 
 export const NEWS: { version: string; items: NewsItem[] } = {
-  version: 'v2.1',
+  // v2.4 = the popup release: shown again to people who only had the easy-to-miss chip
+  version: 'v2.4',
   items: [
     {
+      icon: '🎓',
       title: 'School sign-in for Lab Scenarios',
-      text: 'Sign in once with your school email to open your course’s lab scenarios. The course code is gone. Hosting and joining a room still need no sign-in.',
-      where: 'Main menu → Sign in. Then Host a session → Lab Scenarios.',
+      text: 'Sign in once with your school email to open your course’s lab scenarios and practise cases on your own. Hosting and joining a room need no sign-in.',
+      action: { label: 'Sign in', path: '/signin' },
     },
     {
+      icon: '🩺',
       title: 'Solo practice',
-      text: 'Run your course cases on your own, with the monitor reacting to what you do. Practice mode gives you lists to pick from; Exam mode has you type or say what you do, like a real call. You get a debrief of what you hit and missed, which you can save as a PDF.',
-      where: 'Main menu → Solo practice (needs school sign-in).',
+      text: 'Run your course cases on your own, with the monitor reacting to what you do, and a debrief of what you hit and missed.',
+      action: { label: 'Try Solo practice', path: '/solo' },
     },
   ],
 };
+
+/** Window event that reopens the What's new popup (sent by the version label). */
+export const OPEN_NEWS_EVENT = 'par2:whatsnew';
 
 export const SEEN_KEY = 'paramonitor:whatsNewSeen';
 
