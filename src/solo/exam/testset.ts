@@ -59,7 +59,7 @@ export const SINGLE: [string, IntentKey][] = [
   ['check CSMs', 'assess:csm'], ['check distal circulation sensation and motor', 'assess:csm'], ['can you wiggle your fingers', 'assess:csm'], ['check cap refill distal', 'assess:csm'],
   ["check her sugar", 'assess:bgl'], ['blood glucose level', 'assess:bgl'], ['do a BGL', 'assess:bgl'], ['poke for sugar', 'assess:bgl'],
   ['does he gag', 'assess:gag'], ['check gag reflex', 'assess:gag'], ['is there a gag', 'assess:gag'],
-  ['do a full head to toe', 'assess:head_to_toe'], ['secondary assessment', 'assess:head_to_toe'], ['rapid body scan', 'assess:head_to_toe'], ['check for other injuries', 'assess:head_to_toe'], ['do a blood sweep', 'assess:head_to_toe'],
+  ['do a full head to toe', 'assess:head_to_toe'], ['secondary assessment', 'assess:head_to_toe'], ['rapid body scan', 'assess:life_threats'], ['check for other injuries', 'assess:head_to_toe'], ['do a blood sweep', 'assess:life_threats'],
   ['expose the injury', 'assess:wound'], ['inspect the wound', 'assess:wound'], ['let me see the cut', 'assess:wound'], ['look at the injury site', 'assess:wound'],
   // history
   ['what happened to you today, why did you call', 'ask:chief_complaint'], ["what's bothering you today", 'ask:chief_complaint'], ['what is the problem', 'ask:chief_complaint'], ['how are you feeling right now', 'ask:chief_complaint'],

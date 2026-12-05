@@ -49,6 +49,7 @@ export const PHRASES: Partial<Record<IntentKey, string[]>> = {
   // ---------- calls and transport ----------
   'do:backup': ['call for backup', 'call ALS', 'request paramedics', 'call 911', 'get another unit', 'call for help', 'request fire', 'radio for backup', 'activate EMS'],
   'do:transport': ['transport', 'load and go', 'package and transport', 'load the patient', 'move to the ambulance', 'get her on the stretcher', 'transport priority', 'rapid transport', 'en route', 'urgent transport', 'go to the hospital'],
+  'do:introduce': ['introduce myself', 'I introduce myself to the patient', 'introduce myself and my partner', 'hi my name is', "we're the paramedics", 'introductions'],
   'do:notify': ['notify the hospital', 'patch to the hospital', 'call ahead to the ER', 'give a report to the receiving', 'pre alert the trauma team', 'radio the base hospital', 'patch', 'call the hospital', 'heads up to the hospital'],
   // ---------- exam ----------
   'assess:scene': ['scene safety', 'is the scene safe', 'BSI', 'scene size up', 'gloves on', 'look around the scene', 'any hazards', 'mechanism of injury', 'how many patients', 'PPE', 'what do I see when I arrive'],
@@ -59,11 +60,13 @@ export const PHRASES: Partial<Record<IntentKey, string[]>> = {
   'assess:auscultate': ['listen to the lungs', 'auscultate', 'lung sounds', 'breath sounds', 'listen to the chest', 'listen with my stethoscope', 'air entry', 'any wheezes', 'crackles', 'listen to both sides of the chest'],
   'assess:pulse': ['check a pulse', 'pulse', 'carotid pulse', 'radial pulse', 'heart rate', 'does he have a pulse', 'feel for a pulse', 'pulse rate and quality', 'check circulation'],
   'assess:skin': ['skin', 'skin colour', 'skin condition', 'is she pale', 'skin colour temperature and condition', 'is he diaphoretic', 'cyanosis', 'feel the skin', 'skin signs', 'clammy', 'skin signs', 'is he sweaty or pale'],
+  'assess:shock': ['shock assessment', 'check for signs of shock', 'assess for shock', 'perfusion assessment', 'is he going into shock', 'check perfusion'],
+  'assess:life_threats': ['rapid body survey', 'rapid body check', 'life threat assessment', 'check for life threats', 'any life threats', 'blood sweep', 'quick body sweep for life threats', 'rapid primary survey', 'check for life threatening bleeding', 'look for major bleeds'],
   'assess:pupils': ['pupils', 'check pupils', 'PEARL', 'pupils equal and reactive', 'shine a light in his eyes', 'pen light'],
   'assess:csm': ['CSM', 'check circulation sensation and motor', 'distal pulses', 'can you feel me touching your foot', 'wiggle your toes', 'cap refill', 'check CMS distal to the injury', 'neurovascular check'],
   'assess:bgl': ['blood sugar', 'BGL', 'check glucose', 'glucometer', 'finger poke for sugar', 'check her blood glucose', 'CBG'],
   'assess:gag': ['gag reflex', 'check for a gag reflex', 'does he have a gag', 'test the gag', 'is the gag intact'],
-  'assess:head_to_toe': ['head to toe', 'secondary survey', 'rapid trauma assessment', 'full body check', 'DCAP BTLS', 'check him over head to toe', 'blood sweep', 'examine the whole body', 'look for other injuries', 'physical exam'],
+  'assess:head_to_toe': ['head to toe', 'secondary survey', 'rapid trauma assessment', 'full body check', 'DCAP BTLS', 'check him over head to toe', 'examine the whole body', 'look for other injuries', 'physical exam'],
   'assess:wound': ['look at the wound', 'inspect the injury', 'expose the wound', 'check the laceration', 'look at the bleeding', 'expose and examine the injury', 'where is the bleeding coming from', 'cut the pants and look', 'look at the arm', 'look at the injury', 'see the wound'],
   // ---------- history ----------
   'ask:chief_complaint': ["what's wrong", 'what is going on today', 'chief complaint', 'what seems to be the problem', 'what brings us here', 'what happened today', 'how are you feeling', 'what is bothering you', 'what made you call today', "what's the problem today", 'what can we do for you'],

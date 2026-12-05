@@ -46,11 +46,11 @@ function initialScenario(file: CaseFile, skin: SkinId, now: number): Scenario {
 const GROUPS: { title: string; actions: ActionId[] }[] = [
   { title: 'Airway and breathing', actions: ['position', 'suction', 'clear_fbao', 'opa', 'npa', 'pocket_mask', 'bvm', 'o2_nc', 'o2_nrb', 'coach_breathing'] },
   { title: 'Bleeding and trauma', actions: ['direct_pressure', 'hemostatic', 'tourniquet', 'stabilize_object', 'moist_dressing', 'eye_shield', 'splint', 'smr'] },
-  { title: 'Calls and transport', actions: ['backup', 'transport', 'notify'] },
+  { title: 'Talk, calls and transport', actions: ['introduce', 'backup', 'transport', 'notify'] },
 ];
 const SENSORS: ActionId[] = ['pads', 'leads', 'spo2_probe', 'bp_cuff', 'etco2_line', 'temp_probe'];
-const ACTION_LABEL: Partial<Record<ActionId, string>> = { backup: 'Call 911 / backup', pads: 'Apply defib pads', leads: 'Attach 3-lead ECG', spo2_probe: 'Attach SpO2 probe', bp_cuff: 'Put on BP cuff', etco2_line: 'Connect EtCO2', temp_probe: 'Attach temp probe' };
-const EXAM: AssessmentId[] = ['scene', 'loa', 'airway', 'breathing', 'pulse', 'skin', 'gcs', 'pupils', 'auscultate', 'head_to_toe', 'wound', 'csm', 'bgl', 'gag'];
+const ACTION_LABEL: Partial<Record<ActionId, string>> = { introduce: 'Introduce yourself', backup: 'Call 911 / backup', pads: 'Apply defib pads', leads: 'Attach 3-lead ECG', spo2_probe: 'Attach SpO2 probe', bp_cuff: 'Put on BP cuff', etco2_line: 'Connect EtCO2', temp_probe: 'Attach temp probe' };
+const EXAM: AssessmentId[] = ['scene', 'loa', 'airway', 'breathing', 'pulse', 'skin', 'shock', 'life_threats', 'gcs', 'pupils', 'auscultate', 'head_to_toe', 'wound', 'csm', 'bgl', 'gag'];
 const HISTORY: QuestionId[] = Object.keys(QUESTIONS) as QuestionId[];
 
 /** Vitals each sensor lets the student read. */
@@ -171,7 +171,7 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
       return;
     }
     record({ t: tNow(), kind: 'do', id });
-    say({ t: tNow(), kind: 'note', title: 'Done', text: ACTIONS[id] });
+    say({ t: tNow(), kind: 'note', title: id === 'introduce' ? 'Noted' : 'Done', text: ACTIONS[id] });
   };
 
   const toggleCpr = () => {

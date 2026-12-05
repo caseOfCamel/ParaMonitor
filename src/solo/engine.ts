@@ -105,7 +105,16 @@ export class SoloEngine {
 
   /** What an exam step finds now: the current state's finding, else the baseline one. */
   finding(id: AssessmentId, vitals: Vitals, hasPulse: boolean): string {
-    const text = this.state.findings?.[id] ?? this.c.findings[id];
+    const of = (k: AssessmentId) => this.state.findings?.[k] ?? this.c.findings[k];
+    if (id === 'shock') {
+      // the case's "shock" finding is the cap refill; the skin comes from its own finding
+      const skin = of('skin') ?? (hasPulse ? 'Nothing abnormal found.' : 'Pale.');
+      const cap = of('shock') ?? (hasPulse ? null : 'No cap refill (no pulse).');
+      return cap ? `Skin: ${skin} Cap refill: ${cap}` : `Skin: ${skin}`;
+    }
+    // only what threatens life; the rest is for the head-to-toe
+    if (id === 'life_threats') return of('life_threats') ?? 'No life threats found.';
+    const text = of(id);
     // the rate the student would count, from the vitals right now
     const extra = id === 'pulse' && hasPulse ? `Pulse ${Math.round(vitals.hr)}/min.` : id === 'breathing' && vitals.rr > 0 ? `Resp rate ${Math.round(vitals.rr)}/min.` : '';
     if (text && extra) return `${text} ${extra}`;

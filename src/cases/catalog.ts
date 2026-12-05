@@ -60,6 +60,8 @@ export const ACTIONS = {
   eye_shield: 'Eye shield',
   splint: 'Splint applied',
   smr: 'Spinal motion restriction',
+  // communication
+  introduce: 'Introduced self to the patient',
   // decisions
   backup: 'Called for backup',
   transport: 'Load and go / transport',
@@ -77,6 +79,10 @@ export const ASSESSMENTS = {
   auscultate: 'Auscultate chest',
   pulse: 'Pulse',
   skin: 'Skin',
+  /** Cap refill plus skin colour and temperature. Not CSM, and nothing to do with the AED's Shock. */
+  shock: 'Shock assessment (cap refill, skin)',
+  /** The primary survey's quick sweep for life threats (major bleeds and the like). Not a head-to-toe exam. */
+  life_threats: 'Rapid body survey (life threats)',
   pupils: 'Pupils',
   csm: 'CSM (circulation, sensation, motor)',
   bgl: 'Blood glucose',
@@ -85,6 +91,14 @@ export const ASSESSMENTS = {
   wound: 'Inspect wound',
 } as const;
 export type AssessmentId = keyof typeof ASSESSMENTS;
+
+/**
+ * Exam steps that also count as another one: a shock assessment checks the skin, so a target or
+ * rule that wants the skin checked is met by it too.
+ */
+export const ASSESS_ALSO: Partial<Record<AssessmentId, AssessmentId[]>> = {
+  shock: ['skin'],
+};
 
 /** Questions the student can ask the patient or bystanders. Each reveals the case's answer. */
 export const QUESTIONS = {

@@ -183,7 +183,11 @@ export interface CaseFile {
   patient: Patient;
   /** Answers to the questions the student can ask. Unlisted questions get a neutral reply. */
   answers: Partial<Record<QuestionId, string>>;
-  /** Exam findings at baseline. */
+  /**
+   * Exam findings at baseline. Two keys work differently: `shock` holds only the cap refill (the
+   * shock assessment shows the skin finding with it), and `life_threats` holds only what threatens
+   * life (a rapid body survey reveals nothing else; unset means none found).
+   */
   findings: Partial<Record<AssessmentId, string>>;
   /** Facts that are true at baseline. Anything unset is false. */
   facts: Partial<Record<FactId, boolean>>;
