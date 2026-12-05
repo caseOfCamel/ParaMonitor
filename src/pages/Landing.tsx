@@ -43,7 +43,7 @@ export function Landing({ backend }: { backend: SyncBackend }) {
   return (
     <div className="landing">
       <div className="landing-card">
-        <WhatsNew className="wn-landing" />
+        <WhatsNew actions />
         <LogoFull size={132} />
         <p className="tag">Monitor / defibrillator simulator for paramedic training</p>
         <p className="disclaimer">Training simulator only. Never use on patients.</p>
@@ -74,7 +74,7 @@ export function Landing({ backend }: { backend: SyncBackend }) {
           </form>
           <div className="landing-box">
             <h2>Solo practice</h2>
-            <p>Practise your course cases on your own, with a debrief at the end. Needs school sign-in.</p>
+            <p>Practice your course cases on your own, with a debrief at the end. Needs school sign-in.</p>
             <button className="primary big" onClick={() => navigate('/solo')}>
               Solo practice
             </button>
@@ -88,7 +88,7 @@ export function Landing({ backend }: { backend: SyncBackend }) {
           </p>
         )}
         <div className="landing-version">
-          PAR2Monitor <VersionTag />
+          PAR2Monitor <VersionTag news />
         </div>
       </div>
     </div>

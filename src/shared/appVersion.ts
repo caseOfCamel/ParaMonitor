@@ -8,7 +8,8 @@
  * - "+" marks a build with extra commits that aren't a merged pull request yet (a local or
  *   unmerged branch), e.g. "v2.0+".
  *
- * To start v3.0 one day: set major 3 and basePr to the number of the pull request merged as 3.0.
+ * To start v3.0: only when the project owner explicitly asks for v3. Set major 3 and basePr to
+ * the number of the pull request merged as 3.0, and write the v3 news in whatsNew.ts.
  */
 export const VERSION_BASE = { major: 2, basePr: 34 } as const;
 

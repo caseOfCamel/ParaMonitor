@@ -713,12 +713,13 @@ export function HostPanel({ backend, code }: Props) {
 
   return (
     <div className={`host ${phone ? 'host-phone' : ''}`} onPointerDown={() => audio.unlock()}>
+      <WhatsNew />
       <header className="host-head">
         <div className="host-brand">
           <LogoMark size={46} title="PAR2Monitor" />
           <div>
             <div className="host-title">
-              Instructor panel <VersionTag /> <WhatsNew className="wn-host" />
+              Instructor panel <VersionTag news />
             </div>
             <div className="host-sub">Training simulator. Not for clinical use.</div>
           </div>
