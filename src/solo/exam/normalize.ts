@@ -173,7 +173,7 @@ const JOINED = /\b(lights and sirens|sling and swath(e)?|load and go|look,? list
 export function splitLine(line: string): string[] {
   return line
     .replace(JOINED, (m) => m.replace(/,/g, '').replace(/ (and|or) /gi, ' $1_ '))
-    .split(/\s*(?:[,;]|\.(?!\d)|\band then\b|\bthen\b|\band also\b|\balso\b|\band\b|\b&\b|\+)\s*/i)
+    .split(/\s*(?:[,;]|(?<=[?!])|\.(?!\d)|\band then\b|\bthen\b|\band also\b|\balso\b|\band\b|\b&\b|\+)\s*/i)
     .map((p) => p.replace(/ (and|or)_ /gi, ' $1 ').trim())
     .filter((p) => p.length > 0);
 }

@@ -19,7 +19,7 @@ export interface Transition {
 
 export interface Message {
   t: number;
-  kind: 'answer' | 'finding' | 'update' | 'note';
+  kind: 'answer' | 'finding' | 'update' | 'note' | 'you';
   title: string;
   text: string;
 }

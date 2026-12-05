@@ -113,7 +113,7 @@ describe('course cases', () => {
   });
   it('sorts case numbers numerically and cleans up access codes', () => {
     expect(['1.11.2', '1.2.2', '1.9.1'].sort(compareCaseIds)).toEqual(['1.2.2', '1.9.1', '1.11.2']);
-    expect(normalizeAccessCode(' fan_y1 ')).toBe('FAN_Y1');
+    expect(normalizeAccessCode(' abc_x9 ')).toBe('ABC_X9');
     expect(normalizeAccessCode('a.b/c$')).toBe('ABC');
   });
 });

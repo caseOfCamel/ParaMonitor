@@ -49,7 +49,19 @@ export type RunEvent =
   /** The monitor showed a prompt, e.g. 'analyze' or 'begin_cpr' (written by the engine). */
   | { t: number; kind: 'prompt'; id: string }
   | { t: number; kind: 'directive'; check: DirectiveAttempt }
+  /**
+   * Exam mode: what the student typed or said, one entry per step in the line, and what the
+   * app made of it. The steps it acted on follow as their own events.
+   */
+  | { t: number; kind: 'said'; text: string; outcome: SaidOutcome; intents: string[] }
   | { t: number; kind: 'end' };
+
+/**
+ * sure: acted on. close: "Did you mean" was offered (intents = the options). none: not understood.
+ * negated: a "don't…" line, never acted on. chosen: the student picked intents[0] from "Did you
+ * mean". dismissed: they picked Neither.
+ */
+export type SaidOutcome = 'sure' | 'close' | 'none' | 'negated' | 'chosen' | 'dismissed';
 
 /**
  * Picks events out of the log. `nth` (from 1) picks that occurrence; the default is the first.

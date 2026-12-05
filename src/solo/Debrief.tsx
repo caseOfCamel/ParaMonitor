@@ -26,13 +26,13 @@ function TargetRow({ r }: { r: TargetResult }) {
 }
 
 export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt; events: RunEvent[]; onRetry: () => void; onPick: () => void }) {
-  const { file, variation, hints } = attempt;
+  const { file, variation, hints, exam } = attempt;
   const d = useMemo(() => buildDebrief(file, events, variation), [file, events, variation]);
   const [date] = useState(() => new Date());
   const [student, setStudent] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const input = (): ReportInput => ({ file, variation, hints, events, debrief: d, student, date, appVersion: APP_VERSION });
+  const input = (): ReportInput => ({ file, variation, hints, exam, events, debrief: d, student, date, appVersion: APP_VERSION });
 
   const pdf = async () => {
     setBusy(true);
@@ -60,7 +60,7 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
           {file.id} · {file.title}
         </h2>
         <p className="db-meta">
-          {stamp(date)} {v && <> · Variation: {v.label}</>} {hints && <span className="sr-badge">Hints on</span>}
+          {stamp(date)} {v && <> · Variation: {v.label}</>} {exam && <span className="sr-badge">Exam mode</span>} {hints && <span className="sr-badge">Hints on</span>}
         </p>
 
         {d.critical.length > 0 && (

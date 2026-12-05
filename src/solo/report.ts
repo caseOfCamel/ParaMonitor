@@ -14,6 +14,8 @@ export interface ReportInput {
   file: CaseFile;
   variation: string | null;
   hints: boolean;
+  /** Exam mode run (typed commands). */
+  exam?: boolean;
   events: RunEvent[];
   debrief: Debrief;
   /** The student's name, as they typed it (may be empty). */
@@ -74,6 +76,7 @@ export function buildReport(r: ReportInput): ReportModel {
     r.student.trim() ? `Student: ${r.student.trim()}` : 'Student: (not given)',
     `Date: ${stamp(r.date)}`,
     ...(v ? [`Variation: ${v}`] : []),
+    `Mode: ${r.exam ? 'Exam' : 'Practice'}`,
     `Hints: ${r.hints ? 'on' : 'off'}`,
     `PAR2Monitor ${r.appVersion}`,
   ];
@@ -102,7 +105,7 @@ export function buildReport(r: ReportInput): ReportModel {
 
 // ---------- CSV ----------
 
-export const CSV_COLUMNS = ['student', 'date', 'case', 'variation', 'hints', 'section', 'time', 'item', 'result', 'detail'] as const;
+export const CSV_COLUMNS = ['student', 'date', 'case', 'variation', 'mode', 'hints', 'section', 'time', 'item', 'result', 'detail'] as const;
 
 const cell = (s: string) => (/[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""')}"` : s);
 
@@ -112,7 +115,7 @@ const cell = (s: string) => (/[",\n\r]/.test(s) || /^[=+\-@]/.test(s) ? `"${(/^[
  */
 export function buildCsv(r: ReportInput): string {
   const { file, debrief: d } = r;
-  const base = [r.student.trim(), stamp(r.date), `${file.id} ${file.title}`, variationLabel(file, r.variation) ?? '', r.hints ? 'on' : 'off'];
+  const base = [r.student.trim(), stamp(r.date), `${file.id} ${file.title}`, variationLabel(file, r.variation) ?? '', r.exam ? 'exam' : 'practice', r.hints ? 'on' : 'off'];
   const rows: string[][] = [];
   const order = (s: string) => (s === 'missed' ? 0 : 1);
   for (const t of [...d.targets].sort((a, b) => order(a.status) - order(b.status))) {

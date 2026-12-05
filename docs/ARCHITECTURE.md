@@ -236,7 +236,7 @@ upload. In local demo mode (no Firebase), cases are read from localStorage
   Directive check sent through the form, and expects the same patient states, nothing missed
   and every check correct. Skipped when the private cases folder isn't there.
 
-**Exam mode matching** (`src/solo/exam`, no screen yet): turns a student's typed or spoken line
+**Exam mode matching** (`src/solo/exam`): turns a student's typed or spoken line
 into catalog steps, entirely on the device.
 
 - `normalize.ts`: clean-up (lower case, numbers, filler words), about 70 rules that turn shorthand,
@@ -249,6 +249,16 @@ into catalog steps, entirely on the device.
   never act. `TUNING` holds the cut-offs.
 - `testset.ts` + `evaluate.ts` + `exam.test.ts`: tuning lines, slips, lines that must not match,
   multi-step lines, and held-out lines written after tuning. The tests hold the accuracy targets.
+- `labels.ts`: plain words for a matched step ("Ask: Allergies", "Give Salbutamol"), used by
+  "Did you mean" and the debrief timeline.
+
+**Exam mode screen**: the picker asks Practice or Exam before every case (no default; hints are
+off in Exam). In Exam, `SoloRun` shows only the monitor attachments and CPR as buttons, plus
+`ExamCommand.tsx` (a command bar under the feed). Each typed line becomes a `said` event per step
+(`sure`, `close`, `none`, `negated`, then `chosen` or `dismissed` for a "Did you mean" answer), and
+sure steps run exactly like their Practice buttons (`perform` in `SoloRun`); a `give:` step opens
+the Directive check. A new line clears unanswered "Did you mean" rows. Lines show in the feed as
+"You", in the debrief timeline, and in the PDF/CSV (which now has a Mode line and column).
 
 ## 7. Lab scenarios on the instructor panel
 

@@ -1,6 +1,7 @@
 /** Plain-language lines for a run's events, for the debrief timeline. */
 import { ACTIONS, ASSESSMENTS, QUESTIONS } from '../cases/catalog';
 import { ITEMS } from '../cases/directives';
+import { intentLabel } from './exam/labels';
 import { fmtSec } from '../cases/runView';
 import type { CaseFile, RunEvent } from '../cases/types';
 import type { LogEvent } from '../shared/types';
@@ -31,6 +32,11 @@ export function describeRunEvent(ev: RunEvent, file: CaseFile): string {
       return `Monitor: ${PROMPT_LABELS[ev.id] ?? ev.id}`;
     case 'directive':
       return `${ITEMS[ev.check.item].label} ${ev.check.give ? 'given' : 'withheld'} (Directive check)`;
+    case 'said': {
+      const what =
+        ev.outcome === 'sure' || ev.outcome === 'chosen' ? ` → ${ev.intents.map(intentLabel).join(', ')}` : ev.outcome === 'close' ? ' (asked: did you mean…)' : ev.outcome === 'dismissed' ? ' (neither)' : ev.outcome === 'negated' ? ' (not acted on)' : ' (not understood)';
+      return `You: "${ev.text}"${ev.outcome === 'chosen' ? ' (picked from did you mean)' : ''}${what}`;
+    }
     case 'end':
       return 'Scenario ended';
   }

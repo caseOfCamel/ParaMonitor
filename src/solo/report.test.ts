@@ -52,7 +52,7 @@ describe('debrief report', () => {
     expect(titles.some((t) => /^Missed \(\d+\)$/.test(t))).toBe(true);
     expect(titles).toContain('Directive checks');
     expect(titles.at(-1)).toBe('Timeline');
-    expect(m.meta).toEqual(['Student: Sam Lee', 'Date: 2026-12-05 14:07', 'Hints: off', 'PAR2Monitor v1.27']);
+    expect(m.meta).toEqual(['Student: Sam Lee', 'Date: 2026-12-05 14:07', 'Mode: Practice', 'Hints: off', 'PAR2Monitor v1.27']);
     // the only percentages are directive conditions (SpO2 < 90%), never a result
     expect(JSON.stringify(m)).not.toMatch(/score|\d+ of \d+|\d+% (hit|correct)/i);
   });
@@ -70,11 +70,11 @@ describe('debrief report', () => {
     const body = rows.slice(1);
     expect(body.every((row) => row.length === CSV_COLUMNS.length)).toBe(true);
     expect(body.every((row) => row[0] === 'Lee, "Sam"' && row[2] === `${fictionalWheeze.id} ${fictionalWheeze.title}`)).toBe(true);
-    const targets = body.filter((row) => row[5] === 'target');
+    const targets = body.filter((row) => row[6] === 'target');
     expect(targets.length).toBe(r.debrief.targets.length);
-    expect(targets.map((row) => row[8])).toContain('hit');
-    expect(targets.some((row) => row[8].startsWith('missed'))).toBe(true);
-    expect(body.filter((row) => row[5] === 'timeline').length).toBe(r.events.length);
+    expect(targets.map((row) => row[9])).toContain('hit');
+    expect(targets.some((row) => row[9].startsWith('missed'))).toBe(true);
+    expect(body.filter((row) => row[6] === 'timeline').length).toBe(r.events.length);
   });
 
   it("doesn't let a cell start a spreadsheet formula", () => {
