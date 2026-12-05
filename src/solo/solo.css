@@ -670,3 +670,21 @@ button.small {
 .dc-x:hover {
   color: var(--text);
 }
+
+/* ---------- Exam mode mic ---------- */
+.ex-mic {
+  white-space: nowrap;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ex-mic.on {
+  background: #4a1d1d;
+  border-color: #ff6b6b;
+  color: #ffd0d0;
+}
+.ex-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
