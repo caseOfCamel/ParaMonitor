@@ -153,3 +153,12 @@ describe('v2.1 exam steps', () => {
     expect(e.finding('life_threats', vitals, true)).toBe('No life threats found.');
   });
 });
+
+describe('plain oxygen', () => {
+  it('meets targets and rules that want a nasal cannula or NRB', () => {
+    const run = new RunView(resolveCase(fictionalWheeze, null), [{ t: 10, kind: 'do', id: 'o2' }]);
+    expect(run.find({ anyOf: [{ do: 'o2_nrb' }, { do: 'o2_nc' }] })).toBe(0);
+    expect(run.find({ do: 'o2_nc' })).toBe(0);
+    expect(run.revealedBefore(['do:o2_nrb'], 5)).toBe(true);
+  });
+});
