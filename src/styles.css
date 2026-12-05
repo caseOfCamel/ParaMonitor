@@ -1522,3 +1522,45 @@ details summary {
 .rp-report table { width: 100%; border-collapse: collapse; font-size: 0.92em; }
 .rp-report td { padding: 4px 6px; border-top: 1px solid var(--line, #33404d); vertical-align: top; }
 .rp-why { opacity: 0.75; }
+
+/* ---------- MOCKUP: What's new variants ---------- */
+.wnm-badge { display: inline-block; background: var(--accent); color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .08em; padding: 4px 9px; border-radius: 999px; }
+.wnm-badge.sm { font-size: 10px; padding: 3px 7px; }
+.wnm-backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(4, 7, 10, .72); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 16px; animation: wnm-fade .2s ease-out; }
+.wnm-pop { position: relative; width: min(500px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: var(--panel); border: 1px solid rgba(63,174,90,.6); border-radius: 18px; padding: 24px 24px 18px; text-align: left; box-shadow: 0 0 0 4px rgba(63,174,90,.12), 0 24px 60px rgba(0,0,0,.6); animation: wnm-up .25s ease-out; }
+.wnm-pop h2 { margin: 10px 0 14px; font-size: 22px; }
+.wnm-pop ul { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.wnm-pop li { display: flex; gap: 12px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.wnm-pop li p { margin: 4px 0 6px; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.wnm-icon { font-size: 24px; line-height: 1; padding-top: 2px; }
+.wnm-link { background: none; border: 0; padding: 0; color: #5fd17b; font-weight: 600; font-size: 14px; cursor: pointer; }
+.wnm-got { width: 100%; }
+.wnm-foot { margin: 10px 0 0; text-align: center; color: var(--muted); font-size: 12px; }
+.wnm-close { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); font-size: 20px; line-height: 1; padding: 0; cursor: pointer; }
+@keyframes wnm-fade { from { opacity: 0 } }
+@keyframes wnm-up { from { opacity: 0; transform: translateY(16px) } }
+@media (max-width: 560px) {
+  .wnm-backdrop { align-items: flex-end; padding: 0; }
+  .wnm-pop { width: 100%; border-radius: 20px 20px 0 0; border-bottom: 0; padding: 14px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 88dvh; }
+  .wnm-pop::before { content: ''; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 12px; }
+  .wnm-pop h2 { font-size: 20px; }
+}
+.wnm-banner { display: flex; align-items: center; gap: 12px; background: linear-gradient(90deg, rgba(63,174,90,.28), rgba(63,174,90,.14)); border: 1px solid rgba(63,174,90,.6); border-radius: 12px; padding: 10px 10px 10px 14px; font-size: 14px; text-align: left; margin-bottom: 18px; }
+.wnm-banner-text { flex: 1; }
+.wnm-banner-see { background: var(--accent); border: 0; color: #fff; font-weight: 700; border-radius: 8px; padding: 8px 12px; cursor: pointer; white-space: nowrap; }
+.wnm-banner-x { background: none; border: 0; color: var(--muted); font-size: 20px; line-height: 1; padding: 4px 8px; cursor: pointer; }
+.wnm-banner-host { margin: 0 0 10px; }
+@media (max-width: 560px) {
+  .wnm-banner { flex-wrap: wrap; gap: 8px; }
+  .wnm-banner-text { flex: 1 1 calc(100% - 90px); }
+  .wnm-banner-see { flex: 1; order: 5; }
+}
+.wnm-toast { position: fixed; z-index: 60; right: 20px; bottom: 20px; width: 340px; background: var(--panel); border: 1px solid rgba(63,174,90,.6); border-left: 5px solid var(--accent); border-radius: 12px; padding: 12px 14px 14px; text-align: left; box-shadow: 0 16px 40px rgba(0,0,0,.55); animation: wnm-up .25s ease-out; font-size: 14px; }
+.wnm-toast-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.wnm-toast p { margin: 4px 0 12px; color: var(--muted); line-height: 1.4; }
+.wnm-toast b { font-size: 16px; }
+.wnm-toast-btns { display: flex; gap: 8px; }
+.wnm-toast-btns button { flex: 1; padding: 8px 10px; }
+@media (max-width: 560px) {
+  .wnm-toast { left: 12px; right: 12px; bottom: 12px; width: auto; }
+}
