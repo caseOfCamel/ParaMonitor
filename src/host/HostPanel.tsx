@@ -94,7 +94,7 @@ export function HostPanel({ backend, code }: Props) {
   // what a one-off Shock / No shock pick goes back to
   const baseDecision = useRef<ShockDecision>(loadLoadedCase(code) ? 'follow' : 'random');
   const phone = useMediaQuery('(max-width: 699px)');
-  const [tab, setTab] = useState<PhoneTab>('case');
+  const [tab, setTab] = useState<PhoneTab>('patient');
   const feedRef = useFitHeight({ minWidth: 1000 });
   const scenarioRef = useRef<Scenario | null>(null);
   scenarioRef.current = scenario;
