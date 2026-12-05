@@ -594,3 +594,45 @@ button.small {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Exam mode debrief ---------- */
+.db-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #2a2340;
+  color: #c9b8ff;
+  font-size: 12px;
+  font-weight: normal;
+  white-space: nowrap;
+}
+.db-line {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.db-line-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.db-said {
+  color: #9fd0ff;
+}
+.db-reason {
+  color: var(--muted);
+  font-size: 13px;
+}
+.db-meant {
+  max-width: 100%;
+}
+.db-timeline tr.db-you td:last-child {
+  color: #9fd0ff;
+}
+.db-timeline td button {
+  margin-left: 8px;
+  font-size: 12px;
+  padding: 2px 8px;
+}

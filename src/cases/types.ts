@@ -39,21 +39,21 @@ export interface DirectiveAttempt {
 
 /** One entry in a solo run's log. `t` is the scenario clock in seconds from patient contact. */
 export type RunEvent =
-  | { t: number; kind: 'do'; id: ActionId; /** e.g. CPAP pressure or O2 flow */ value?: number }
-  | { t: number; kind: 'ask'; id: QuestionId }
-  | { t: number; kind: 'assess'; id: AssessmentId }
+  | { t: number; kind: 'do'; id: ActionId; /** e.g. CPAP pressure or O2 flow */ value?: number; late?: true }
+  | { t: number; kind: 'ask'; id: QuestionId; late?: true }
+  | { t: number; kind: 'assess'; id: AssessmentId; late?: true }
   /** The student read a value (from the monitor, or by counting). */
   | { t: number; kind: 'measure'; vital: MeasuredVital; value: number }
   /** The patient moved to a case state (written by the engine). */
   | { t: number; kind: 'state'; id: string }
   /** The monitor showed a prompt, e.g. 'analyze' or 'begin_cpr' (written by the engine). */
   | { t: number; kind: 'prompt'; id: string }
-  | { t: number; kind: 'directive'; check: DirectiveAttempt }
+  | { t: number; kind: 'directive'; check: DirectiveAttempt; late?: true }
   /**
    * Exam mode: what the student typed or said, one entry per step in the line, and what the
    * app made of it. The steps it acted on follow as their own events.
    */
-  | { t: number; kind: 'said'; text: string; outcome: SaidOutcome; intents: string[] }
+  | { t: number; kind: 'said'; text: string; outcome: SaidOutcome; intents: string[]; fix?: SaidFix }
   | { t: number; kind: 'end' };
 
 /**
@@ -61,6 +61,17 @@ export type RunEvent =
  * negated: a "don't…" line, never acted on. chosen: the student picked intents[0] from "Did you
  * mean". dismissed: they picked Neither.
  */
+/**
+ * Exam mode debrief fixes, made after the run. `late` on a do/ask/assess/directive event means it
+ * was added by an "I meant…" fix: scored at the line's time, but the patient never got it.
+ */
+export interface SaidFix {
+  /** "Not what I meant": the step this line triggered is taken out of scoring. */
+  removed?: boolean;
+  /** "I meant…": the intent key the student picked. */
+  meant?: string;
+}
+
 export type SaidOutcome = 'sure' | 'close' | 'none' | 'negated' | 'chosen' | 'dismissed';
 
 /**

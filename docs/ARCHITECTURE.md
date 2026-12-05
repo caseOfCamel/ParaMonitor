@@ -260,6 +260,20 @@ sure steps run exactly like their Practice buttons (`perform` in `SoloRun`); a `
 the Directive check. A new line clears unanswered "Did you mean" rows. Lines show in the feed as
 "You", in the debrief timeline, and in the PDF/CSV (which now has a Mode line and column).
 
+**Exam mode debrief fixes** (`src/solo/exam/fixes.ts`): after the run the student can fix what
+the app misread. Fixes change only the event log the debrief scores, never the run itself.
+
+- "Not understood" lists lines that weren't acted on (not understood, Neither, "don't…" lines, an
+  unanswered "Did you mean", and removed matches). "I meant…" adds that step at the line's time,
+  marked `late`; a medication opens the Directive check in the debrief and adds a late
+  `directive` event. Nothing is added without a filled-in check.
+- "Not what I meant" on a timeline line drops the event it produced (`linkedEvent`: the next
+  matching event before the next typed line; for a Directive check, before the same item is asked
+  for again). This can clear a critical miss the wrong match caused.
+- `changedTargets` compares the debrief before and after the fixes; changed targets get a "fixed
+  after the run" tag on screen and in the PDF/CSV (`ReportInput.tags`), and late Directive check
+  rows are tagged too. Fixes live only in the debrief screen and the files it saves.
+
 ## 7. Lab scenarios on the instructor panel
 
 - The **Lab Scenarios** card unlocks with the same course code as solo practice (one localStorage key, `paramonitor:solo:code`, via `src/cases/loadCourse.ts`). Unlocking on either screen unlocks both on that device.
