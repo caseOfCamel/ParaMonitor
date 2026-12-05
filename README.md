@@ -79,7 +79,7 @@ In an Exam mode debrief, **Report misunderstanding** saves the lines the app did
 Only emails on the database's `admins` list can read them, at `/reports` (or the **Reports** button on the main menu once signed in). The list is set from the Firebase CLI and never kept in the repo. The key is the email in lower case with every `.` changed to `,`:
 
 ```
-firebase database:set "/admins/you@example,com" true
+firebase database:set "/admins/you@example,com" --data true
 ```
 
 Then sign in at `/reports` with that email (any email works there, not just a school one).
