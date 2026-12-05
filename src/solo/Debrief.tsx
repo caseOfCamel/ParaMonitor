@@ -7,7 +7,7 @@ import type { DirectiveAttempt, RunEvent, TargetResult } from '../cases/types';
 import { navigate } from '../nav';
 import { getSchoolAuth } from '../auth';
 import { APP_VERSION } from '../shared/appVersion';
-import { buildCsv, buildReport, reportFileName, saveFile, stamp, timesText, type ReportInput } from './report';
+import { buildText, stamp, timesText } from './report';
 import type { Attempt } from './SoloPage';
 import { describeRunEvent } from './timeline';
 import { DirectiveRecall } from './DirectiveRecall';
@@ -16,8 +16,6 @@ import { SOLO_ITEMS } from './directiveForm';
 import { changedTargets, fixLog, hasFixes, misReport, linkedEvent, unplaced, type Fix, type Fixes } from './exam/fixes';
 import { intentLabel } from './exam/labels';
 
-/** The name a student types for their reports, kept on this device only. */
-const NAME_KEY = 'paramonitor:solo:name';
 
 /** Steps a student can pick in "I meant…". Analyze and Shock are monitor buttons, so they're left out. */
 const MEANT_GROUPS: [string, [string, string][]][] = [
@@ -117,25 +115,18 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
     });
   const shownRows = d.directives.map((row, i) => applyMarks(row, marks[i]));
   const [date] = useState(() => new Date());
-  const [student, setStudent] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const input = (): ReportInput => ({ file, variation, hints, exam, events: log.events, debrief: { ...d, directives: shownRows }, tags, student, date, appVersion: APP_VERSION });
-
-  const pdf = async () => {
-    setBusy(true);
-    setError(null);
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
+  const text = () => buildText({ file, variation, hints, exam, events: log.events, debrief: { ...d, directives: shownRows }, tags, date, appVersion: APP_VERSION });
+  const copy = async () => {
     try {
-      const { renderPdf } = await import('./reportPdf');
-      saveFile(`${reportFileName(input())}.pdf`, await renderPdf(buildReport(input())), 'application/pdf');
+      await navigator.clipboard.writeText(text());
+      setCopied('yes');
+      window.setTimeout(() => setCopied(null), 2500);
     } catch {
-      setError("The PDF couldn't be made. Try again, or download the CSV.");
-    } finally {
-      setBusy(false);
+      // no clipboard access: show the text to copy by hand
+      setCopied('no');
     }
   };
-  // the byte-order mark lets Excel read the file as UTF-8
-  const csv = () => saveFile(`${reportFileName(input())}.csv`, `\uFEFF${buildCsv(input())}`, 'text/csv;charset=utf-8');
   const missed = d.targets.filter((t) => t.status === 'missed');
   const hit = d.targets.filter((t) => t.status === 'hit');
   const v = variation ? file.variations?.find((x) => x.id === variation) : null;
@@ -144,9 +135,20 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
     <div className="landing solo-debrief-page">
       <div className="landing-card solo-debrief">
         <p className="db-kicker">Debrief · {CATEGORIES[file.category]}</p>
-        <h2>
-          {file.id} · {file.title}
-        </h2>
+        <div className="db-titlebar">
+          <h2>
+            {file.id} · {file.title}
+          </h2>
+          <div className="db-actions">
+            <button className="primary" onClick={onRetry}>
+              Try again
+            </button>
+            <button onClick={onPick}>Choose another case</button>
+            <button className="ghost" onClick={() => navigate('/')}>
+              Main menu
+            </button>
+          </div>
+        </div>
         <p className="db-meta">
           {stamp(date)} {v && <> · Variation: {v.label}</>} {exam && <span className="sr-badge">Exam mode</span>} {hints && <span className="sr-badge">Hints on</span>}
         </p>
@@ -287,8 +289,13 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
           </section>
         )}
 
-        <details className="db-timeline">
-          <summary>Timeline ({log.events.length} events)</summary>
+        <section className="db-timeline">
+          <div className="db-timeline-head">
+            <h3>Timeline ({log.events.length} events)</h3>
+            <button onClick={() => void copy()}>{copied === 'yes' ? 'Copied' : 'Copy timeline'}</button>
+          </div>
+          <p className="db-none">Copy timeline copies the hit and missed summary and every line below, ready to paste.</p>
+          {copied === 'no' && <textarea className="db-copy-text" readOnly rows={10} value={text()} onFocus={(e) => e.currentTarget.select()} aria-label="Debrief text to copy" />}
           {exam && <p className="db-none">If a line was matched to the wrong step, tap “Not what I meant”. That step stops counting, and you can pick what you meant under Not understood.</p>}
           <table>
             <tbody>
@@ -316,7 +323,7 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
               })}
             </tbody>
           </table>
-        </details>
+        </section>
 
         {file.teachingPoints.length > 0 && (
           <section>
@@ -328,39 +335,6 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
             </ol>
           </section>
         )}
-
-        <section className="db-report">
-          <h3>Save this debrief</h3>
-          <p className="db-none">Made on this device; nothing is uploaded. The case details stay out of the files.</p>
-          <div className="db-report-row">
-            <label>
-              Your name (optional)
-              <input
-                value={student}
-                maxLength={80}
-                onChange={(e) => {
-                  setStudent(e.target.value);
-                  localStorage.setItem(NAME_KEY, e.target.value);
-                }}
-              />
-            </label>
-            <button onClick={pdf} disabled={busy}>
-              {busy ? 'Making PDF…' : 'Download PDF'}
-            </button>
-            <button onClick={csv}>Download CSV</button>
-          </div>
-          {error && <p className="db-error">{error}</p>}
-        </section>
-
-        <div className="db-actions">
-          <button className="primary" onClick={onRetry}>
-            Try again
-          </button>
-          <button onClick={onPick}>Choose another case</button>
-          <button className="ghost" onClick={() => navigate('/')}>
-            Main menu
-          </button>
-        </div>
       </div>
     </div>
   );

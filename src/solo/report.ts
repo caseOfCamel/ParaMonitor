@@ -165,3 +165,18 @@ export function saveFile(name: string, data: BlobPart, type: string) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+/**
+ * The debrief as plain text for "Copy timeline": the hit/missed summary, any Directive checks,
+ * then every timeline line. No student name; like the files, no dispatch text or questions.
+ */
+export function buildText(r: Omit<ReportInput, 'student'>): string {
+  const m = buildReport({ ...r, student: '' });
+  const out = [`PAR2Monitor debrief · ${m.title}`, ...m.meta.filter((x) => !x.startsWith('Student:'))];
+  for (const s of m.sections) {
+    out.push('', s.title.toUpperCase());
+    for (const l of s.lines) out.push(`${l.mark ? `${l.mark}: ` : ''}${l.text}${l.note ? ` (${l.note})` : ''}`);
+    for (const [time, text] of s.table ?? []) out.push(`${time}  ${text}`);
+  }
+  return out.join('\n');
+}

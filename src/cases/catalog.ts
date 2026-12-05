@@ -45,9 +45,10 @@ export const ACTIONS = {
   npa: 'NPA inserted',
   pocket_mask: 'Pocket mask ventilation',
   bvm: 'BVM ventilation',
-  /** Oxygen set up, device and flow not stated. Counts for any oxygen target (nasal cannula or NRB). */
+  /** Oxygen mentioned without a device (or a flow said on its own). See O2_FLOW. */
   o2: 'Oxygen applied',
   o2_nc: 'O2 by nasal cannula',
+  o2_sfm: 'O2 by simple face mask',
   o2_nrb: 'O2 by non-rebreather',
   o2_stop: 'O2 stopped',
   coach_breathing: 'Coached breathing',
@@ -105,12 +106,28 @@ export const ASSESS_ALSO: Partial<Record<AssessmentId, AssessmentId[]>> = {
 };
 
 /**
- * Actions that also count as others: plain "oxygen" (no device named) meets any target or rule
- * that wants oxygen by nasal cannula or non-rebreather. Flow rate isn't scored for now.
+ * Actions that also count as others when the patient responds: any oxygen meets a rule that
+ * wants oxygen by nasal cannula or non-rebreather. The debrief is stricter: see O2_FLOW.
  */
 export const ACTION_ALSO: Partial<Record<ActionId, ActionId[]>> = {
   o2: ['o2_nrb', 'o2_nc'],
+  o2_sfm: ['o2_nrb', 'o2_nc'],
 };
+
+/**
+ * Accepted oxygen flows (L/min) by device (Charles, 5 Dec 2026). In the debrief an oxygen target
+ * is met only once a device is named AND a flow in its range is set; lines can come separately
+ * ("O2", "15 L", "non-rebreather") and count from the first. BVM counts as oxygen only when a
+ * flow is given with it. CPAP isn't flow-scored.
+ */
+export const O2_FLOW: Partial<Record<ActionId, [number, number]>> = {
+  o2_nc: [1, 6],
+  o2_sfm: [6, 10],
+  o2_nrb: [10, 15],
+  bvm: [15, 15],
+};
+/** Oxygen events: plain oxygen, a device, or a flow on its own (recorded as 'o2' with a value). */
+export const O2_IDS: ActionId[] = ['o2', 'o2_nc', 'o2_sfm', 'o2_nrb'];
 
 /** Questions the student can ask the patient or bystanders. Each reveals the case's answer. */
 export const QUESTIONS = {
@@ -122,6 +139,7 @@ export const QUESTIONS = {
   severity: 'Severity (0 to 10)',
   time: 'Time / duration',
   symptoms: 'Signs and symptoms',
+  pain: 'Any pain?',
   allergies: 'Allergies',
   medications: 'Medications',
   pmhx: 'Past medical history',

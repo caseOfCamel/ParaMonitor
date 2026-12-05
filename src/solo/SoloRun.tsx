@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ACTIONS, ASSESSMENTS, CATEGORIES, QUESTIONS, type ActionId, type AssessmentId, type QuestionId } from '../cases/catalog';
+import { ACTIONS, ASSESSMENTS, CATEGORIES, O2_IDS, QUESTIONS, type ActionId, type AssessmentId, type QuestionId } from '../cases/catalog';
 import { CPAP_TITRATION, DIRECTIVES, ITEMS, type ItemId } from '../cases/directives';
 import { fmtSec, RunView } from '../cases/runView';
 import type { CaseFile, DirectiveAttempt, MeasuredVital, RunEvent } from '../cases/types';
@@ -45,10 +45,51 @@ function initialScenario(file: CaseFile, skin: SkinId, now: number): Scenario {
 }
 
 const GROUPS: { title: string; actions: ActionId[] }[] = [
-  { title: 'Airway and breathing', actions: ['position', 'suction', 'clear_fbao', 'opa', 'npa', 'pocket_mask', 'bvm', 'o2', 'o2_nc', 'o2_nrb', 'coach_breathing'] },
+  { title: 'Airway and breathing', actions: ['position', 'suction', 'clear_fbao', 'opa', 'npa', 'pocket_mask', 'bvm', 'coach_breathing'] },
   { title: 'Bleeding and trauma', actions: ['direct_pressure', 'hemostatic', 'tourniquet', 'stabilize_object', 'moist_dressing', 'eye_shield', 'splint', 'smr'] },
   { title: 'Talk, calls and transport', actions: ['introduce', 'backup', 'transport', 'notify'] },
 ];
+const O2_DEVICES: [ActionId, string][] = [
+  ['o2_nc', 'Nasal cannula'],
+  ['o2_sfm', 'Simple face mask'],
+  ['o2_nrb', 'Non-rebreather'],
+  ['bvm', 'BVM with O2'],
+];
+
+/** Practice mode's oxygen: a device and a flow, like saying "NRB at 15 L" in Exam mode. */
+function OxygenControl({ onApply, onStop }: { onApply: (id: ActionId, flow?: number) => void; onStop: () => void }) {
+  const [device, setDevice] = useState<ActionId>('o2_nrb');
+  const [flow, setFlow] = useState('');
+  const n = Number(flow);
+  return (
+    <form
+      className="sr-o2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (n > 0) onApply(device, n);
+      }}
+    >
+      <b>Oxygen</b>
+      <select value={device} onChange={(e) => setDevice(e.target.value as ActionId)} aria-label="Oxygen device">
+        {O2_DEVICES.map(([id, label]) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <label>
+        <input type="number" min={1} max={25} step={1} value={flow} onChange={(e) => setFlow(e.target.value)} aria-label="Flow in L/min" placeholder="Flow" /> L/min
+      </label>
+      <button type="submit" disabled={!(n > 0)}>
+        Apply
+      </button>
+      <button type="button" className="ghost" onClick={onStop}>
+        Stop O2
+      </button>
+    </form>
+  );
+}
+
 const SENSORS: ActionId[] = ['pads', 'leads', 'spo2_probe', 'bp_cuff', 'etco2_line', 'temp_probe'];
 const ACTION_LABEL: Partial<Record<ActionId, string>> = { introduce: 'Introduce yourself', backup: 'Call 911 / backup', pads: 'Apply defib pads', leads: 'Attach 3-lead ECG', spo2_probe: 'Attach SpO2 probe', bp_cuff: 'Put on BP cuff', etco2_line: 'Connect EtCO2', temp_probe: 'Attach temp probe' };
 const EXAM: AssessmentId[] = ['scene', 'bystanders', 'loa', 'airway', 'breathing', 'pulse', 'skin', 'shock', 'life_threats', 'gcs', 'pupils', 'auscultate', 'head_to_toe', 'wound', 'csm', 'bgl', 'gag'];
@@ -150,7 +191,7 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
       const { transitions, updates } = engine.tick(t);
       apply(transitions);
       updates.forEach(say);
-      if (hints) setHint(dueHint(file.targets, new RunView(engine.c, engine.events), t));
+      if (hints) setHint(dueHint(file.targets, new RunView(engine.c, engine.events, { o2Flow: true }), t));
     }, 1000);
     return () => window.clearInterval(id);
   }, [startAt, engine, apply, say, hints, file, tNow]);
@@ -223,6 +264,17 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
     setCpapAt(value);
   };
 
+  // ---------- oxygen ----------
+  // on from the first oxygen line until "O2 stopped": a flow said on its own joins it
+  const o2Open = useRef(false);
+  const oxygen = (id: ActionId, flow?: number) => {
+    const t = tNow();
+    record({ t, kind: 'do', id, ...(flow != null ? { value: flow } : {}) });
+    o2Open.current = true;
+    const at = flow != null ? ` at ${flow} L/min` : '';
+    say({ t, kind: 'note', title: 'Done', text: id === 'bvm' ? `${ACTIONS.bvm} with O2${at}` : id === 'o2' ? (flow != null ? `Oxygen flow set to ${flow} L/min` : ACTIONS.o2) : ACTIONS[id] + at });
+  };
+
   // ---------- Exam mode: typed lines ----------
   const partner = (text: string): Message => ({ t: tNow(), kind: 'note', title: 'Partner', text });
 
@@ -255,10 +307,10 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
       const down = toClause(step.text).tokens.includes('decrease');
       return setCpap(step.value?.value ?? at + (down ? -1 : 1) * CPAP_TITRATION.step);
     }
-    if ((a === 'o2_nrb' || a === 'o2_nc' || a === 'o2') && step.value) {
-      record({ t, kind: 'do', id: a, value: step.value.value });
-      return say({ t, kind: 'note', title: 'Done', text: `${ACTIONS[a]} at ${step.value.value} L/min` });
-    }
+    if (O2_IDS.includes(a)) return oxygen(a, step.value && step.value.unit !== 'cmH2O' ? step.value.value : undefined);
+    // a BVM with a flow (or "with oxygen") is oxygen too; a bare number is the breathing rate
+    if (a === 'bvm' && step.value && (step.value.unit === 'L/min' || toClause(step.text).tokens.includes('oxygen'))) return oxygen('bvm', step.value.value);
+    if (a === 'o2_stop') o2Open.current = false;
     doAction(a);
   };
 
@@ -267,6 +319,13 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
     const asks: Pending[] = [];
     for (const s of matchLine(line)) {
       const outcome = s.reason === 'negated' ? 'negated' : s.outcome;
+      // "15 L" on its own line: the oxygen flow
+      const flow = s.outcome === 'none' && s.reason !== 'negated' && s.value && (s.value.unit === 'L/min' || (!s.value.unit && o2Open.current)) ? s.value.value : null;
+      if (flow != null) {
+        record({ t: tNow(), kind: 'said', text: s.text, outcome: 'sure', intents: ['do:o2'] });
+        oxygen('o2', flow);
+        continue;
+      }
       record({ t: tNow(), kind: 'said', text: s.text, outcome, intents: s.intents });
       if (s.outcome === 'sure') perform(s.intents[0], s);
       else if (s.outcome === 'close') asks.push({ id: ++pendingId.current, text: s.text, intents: s.intents, value: s.value });
@@ -471,6 +530,7 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
                         </button>
                       ))}
                     </div>
+                    {g.title === 'Airway and breathing' && <OxygenControl onApply={oxygen} onStop={() => ((o2Open.current = false), doAction('o2_stop'))} />}
                   </details>
                 ))}
                 <details open={cpapAt != null}>

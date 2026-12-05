@@ -23,9 +23,9 @@ export const markTipsSeen = () => {
 export const PHRASE_GROUPS: [string, string[]][] = [
   ['Arriving and the primary', ['Scene safe, BSI', 'Any bystanders?', 'Introduce myself', 'Check LOA / AVPU', 'Check the airway', 'Check breathing', 'Check a radial pulse', 'Skin colour, temp and condition', 'Shock assessment (cap refill and skin)', 'Rapid body survey / check for life threats']],
   ['Secondary', ['Head-to-toe', 'Auscultate the chest', 'Check pupils', 'GCS', 'CSM', 'Blood glucose', 'Look at the wound', 'Gag reflex']],
-  ['History', ['What’s the problem today?', 'When did it start?', 'What makes it better or worse?', 'Pain out of 10?', 'Any allergies?', 'What medications do you take?', 'Past medical history?', 'When did you last eat?', 'What happened before this?']],
+  ['History', ['What’s the problem today?', 'When did it start?', 'What makes it better or worse?', 'Any pain?', 'Pain out of 10?', 'Any allergies?', 'What medications do you take?', 'Past medical history?', 'When did you last eat?', 'What happened before this?']],
   ['Monitor', ['Pads on', '3-lead', 'SpO2', 'BP', 'EtCO2', 'Temp']],
-  ['Treatment', ['NRB at 15 L', 'Nasal cannula at 2 L', 'Position of comfort', 'Suction', 'OPA / NPA', 'BVM', 'Direct pressure', 'Tourniquet', 'Splint', 'C-spine / SMR', 'Coach their breathing']],
+  ['Treatment', ['NRB at 15 L', 'Nasal cannula at 2 L', 'Simple face mask at 8 L', 'Position of comfort', 'Suction', 'OPA / NPA', 'BVM', 'Direct pressure', 'Tourniquet', 'Splint', 'C-spine / SMR', 'Coach their breathing']],
   ['Medications (each opens a Directive check)', ['Salbutamol', 'Epinephrine', 'Dexamethasone', 'Acetaminophen', 'Ibuprofen', 'CPAP', 'i-gel / SGA']],
   ['Calls', ['Call for backup', 'Load and go', 'Patch to the hospital']],
 ];
@@ -46,7 +46,7 @@ export function SoloTips({ onClose, closeLabel = 'Got it' }: { onClose: () => vo
             <b>Use the standard terms</b> you’d use on a call: “auscultate”, “SpO2”, “rapid body survey”. Plain words work too, but slang and long stories may not.
           </li>
           <li>
-            <b>Exam mode mic:</b> turn it on once and just talk. Your words appear in the box first, so you can tap to fix one before it sends. Works in Chrome, Edge and Safari.
+            <b>Oxygen:</b> name the device and the flow, like “NRB at 15 L”. You can say them on separate lines (“O2”, then “15 litres”, then “non-rebreather”); they count from the first one.
           </li>
           <li>
             <b>If something didn’t register, keep going.</b> In the debrief you can pick what you meant, or tap “Not what I meant” on a wrong match. It counts at the time you said it.

@@ -4,17 +4,21 @@
  */
 import { checkDirectives } from './checkDirectives';
 import { checkTargets } from './checkTargets';
+import { O2_IDS } from './catalog';
 import { fmtSec, RunView, resolveCase } from './runView';
 import type { CaseFile, Debrief, Match, RunEvent, Target, TargetResult } from './types';
 
 const matchUsesDirective = (m: Match): boolean => 'give' in m || 'check' in m || ('anyOf' in m && m.anyOf.some(matchUsesDirective));
 
+const targetMatches = (t: Target): (Match | undefined)[] =>
+  t.kind === 'order' ? [t.first, t.then] : t.kind === 'time' ? [t.event, t.from] : t.kind === 'mustDo' ? [t.event, t.after, t.afterEach] : [t.event];
+
 /** Whether a target depends on a Directive check (giving or checking a directive drug or procedure). */
 export function targetUsesDirective(t: Target): boolean {
-  const matches: (Match | undefined)[] =
-    t.kind === 'order' ? [t.first, t.then] : t.kind === 'time' ? [t.event, t.from] : t.kind === 'mustDo' ? [t.event, t.after, t.afterEach] : [t.event];
-  return matches.some((m) => m != null && matchUsesDirective(m));
+  return targetMatches(t).some((m) => m != null && matchUsesDirective(m));
 }
+
+const matchUsesO2 = (m: Match): boolean => ('do' in m && O2_IDS.includes(m.do)) || ('anyOf' in m && m.anyOf.some(matchUsesO2));
 
 /** Whether any of the case's targets needs a Directive check. */
 export const caseUsesDirectives = (file: CaseFile) => file.targets.some(targetUsesDirective);
@@ -56,10 +60,13 @@ const rank = (r: TargetResult) => (r.status === 'missed' ? (r.critical ? 0 : 1) 
  * in `notScored` instead of being marked missed.
  */
 export function buildDebrief(file: CaseFile, events: RunEvent[], variation?: string | null, opts: { directives?: boolean } = {}): Debrief {
-  const run = new RunView(resolveCase(file, variation), events);
+  const run = new RunView(resolveCase(file, variation), events, { o2Flow: true });
   const scored = opts.directives === false ? file.targets.filter((t) => !targetUsesDirective(t)) : file.targets;
   const unscored = opts.directives === false ? file.targets.filter(targetUsesDirective) : [];
-  const all = [...cemcapResult(events), ...checkTargets(scored, run)];
+  // an oxygen target missed because of the device or flow says which
+  const o2Problem = run.o2?.find((x) => !x.ok)?.problem;
+  const o2Targets = new Set(scored.filter((t) => targetMatches(t).some((m) => m != null && matchUsesO2(m))).map((t) => t.id));
+  const all = [...cemcapResult(events), ...checkTargets(scored, run).map((r) => (o2Problem && r.status === 'missed' && o2Targets.has(r.id) && !run.o2!.some((x) => x.ok) ? { ...r, detail: o2Problem } : r))];
   // missed critical, then missed, then hit; case order within each group
   const targets = all
     .map((r, i) => ({ r, i }))

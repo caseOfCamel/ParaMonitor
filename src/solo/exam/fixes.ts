@@ -5,7 +5,8 @@ import type { MisReport } from '../../auth/schoolAuth';
  * change what happened to the patient during the run; they only change the event log that the
  * debrief scores, and every changed line is tagged.
  */
-import type { ActionId, AssessmentId, QuestionId } from '../../cases/catalog';
+import { O2_IDS, type ActionId, type AssessmentId, type QuestionId } from '../../cases/catalog';
+import { toClause } from './normalize';
 import type { Debrief, DirectiveAttempt, RunEvent } from '../../cases/types';
 import { intentLabel } from './labels';
 
@@ -61,12 +62,17 @@ export function unplaced(events: RunEvent[], fixes: Fixes = {}): number[] {
 /** Lines whose match can be taken back: they acted, and something was recorded. */
 export const removable = (events: RunEvent[]) => events.flatMap((_, i) => (linkedEvent(events, i) != null ? [i] : []));
 
-function lateEvent(t: number, f: Fix): RunEvent | null {
+function lateEvent(t: number, f: Fix, said = ''): RunEvent | null {
   if (!f.meant) return null;
   const [kind, id] = f.meant.split(':');
   if (kind === 'ask') return { t, kind: 'ask', id: id as QuestionId, late: true };
   if (kind === 'assess') return { t, kind: 'assess', id: id as AssessmentId, late: true };
-  if (kind === 'do') return { t, kind: 'do', id: id as ActionId, late: true };
+  if (kind === 'do') {
+    // an oxygen line keeps the flow it named ("put her on 15 L" → I meant O2 by NRB)
+    const v = O2_IDS.includes(id as ActionId) || id === 'bvm' ? toClause(said).value : undefined;
+    const flow = v && v.unit !== 'cmH2O' && (id !== 'bvm' || v.unit === 'L/min') ? v.value : undefined;
+    return { t, kind: 'do', id: id as ActionId, ...(flow != null ? { value: flow } : {}), late: true };
+  }
   if (kind === 'give' && f.check) return { t, kind: 'directive', check: f.check, late: true };
   return null;
 }
@@ -91,7 +97,7 @@ export function fixLog(events: RunEvent[], fixes: Fixes): { events: RunEvent[]; 
     origin.push(i);
     if (!isSaid(ev) || !f || (!f.removed && !f.meant)) return void out.push(ev);
     out.push({ ...ev, fix: { ...(f.removed ? { removed: true } : {}), ...(f.meant ? { meant: f.meant } : {}) } });
-    const late = lateEvent(ev.t, f);
+    const late = lateEvent(ev.t, f, ev.text);
     if (late) {
       out.push(late);
       origin.push(null);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildDebrief } from '../cases/debrief';
 import { fictionalWheeze } from '../cases/fixtures/fictionalWheeze';
-import { buildCsv, buildReport, CSV_COLUMNS, reportFileName, type ReportInput } from './report';
+import { buildCsv, buildReport, buildText, CSV_COLUMNS, reportFileName, type ReportInput } from './report';
 import { pdfSafe, renderPdf } from './reportPdf';
 
 const input = (run: 'model' | 'mistakes', student = 'Sam Lee'): ReportInput => {
@@ -95,5 +95,20 @@ describe('debrief report', () => {
     const bytes = new Uint8Array(await renderPdf(buildReport(input('mistakes'))));
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe('%PDF-');
     expect(bytes.length).toBeGreaterThan(2000);
+  });
+});
+
+describe('Copy timeline text', () => {
+  it('has the summary and every timeline line, without the name, dispatch or questions', () => {
+    const r = input('mistakes');
+    const text = buildText(r);
+    expect(text.split('\n')[0]).toBe(`PAR2Monitor debrief · ${fictionalWheeze.id} · ${fictionalWheeze.title}`);
+    expect(text).toMatch(/^MISSED \(\d+\)$/m);
+    expect(text).toMatch(/^HIT \(\d+\)$/m);
+    expect(text).toContain('TIMELINE');
+    expect(text.split('TIMELINE\n')[1].split('\n')).toHaveLength(buildReport(r).sections.at(-1)!.table!.length);
+    expect(text).not.toContain('Sam Lee');
+    expect(text).not.toContain(fictionalWheeze.dispatch);
+    for (const q of fictionalWheeze.teachingPoints) expect(text).not.toContain(q);
   });
 });
