@@ -61,7 +61,7 @@ export function normalizeScenario(raw: Partial<Scenario> | null | undefined, now
     clockRunning: rest.clockRunning ?? (rest.startedAt != null && rest.pausedAt == null),
     pausedAt: rest.pausedAt ?? rest.startedAt ?? d.pausedAt,
     resetAt: rest.resetAt ?? 0,
-    shockDecision: rest.shockDecision === 'shock' || rest.shockDecision === 'noShock' ? rest.shockDecision : 'random',
+    shockDecision: rest.shockDecision === 'shock' || rest.shockDecision === 'noShock' || rest.shockDecision === 'follow' ? rest.shockDecision : 'random',
     vitals: { ...d.vitals, ...raw.vitals },
     vitalsFrom: { ...d.vitalsFrom, ...(raw.vitalsFrom ?? raw.vitals) },
     visibility: { ...d.visibility, ...raw.visibility },

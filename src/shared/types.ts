@@ -15,7 +15,8 @@ export type RhythmId =
 export type SkinId = 'xseries' | 'lp15';
 export type Artifact = 'none' | 'cpr' | 'motion';
 /** How the next Analyze is decided. 'shock' / 'noShock' apply to the next analysis only. */
-export type ShockDecision = 'random' | 'shock' | 'noShock';
+/** 'follow': the AED advises what a real one would for the rhythm on screen (used by lab scenarios). */
+export type ShockDecision = 'random' | 'shock' | 'noShock' | 'follow';
 
 export interface Vitals {
   hr: number;

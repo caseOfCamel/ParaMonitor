@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CATEGORIES, type CategoryId } from '../cases/catalog';
-import { normalizeAccessCode, parseCourseCases, type CourseCases } from '../cases/course';
+import { normalizeAccessCode, type CourseCases } from '../cases/course';
+import { COURSE_CODE_KEY, initialCourse, loadCourse, rememberCourse, type Course } from '../cases/loadCourse';
 import type { CaseFile, RunEvent } from '../cases/types';
 import { navigate } from '../nav';
 import type { SkinId } from '../shared/types';
@@ -11,7 +12,6 @@ import { pickRandom, pickVariation, readRecent, rememberAttempt, searchCases } f
 import { SoloRun } from './SoloRun';
 import './solo.css';
 
-const CODE_KEY = 'paramonitor:solo:code';
 const SKIN_KEY = 'paramonitor:solo:skin';
 
 /** How the case was chosen. Random and category picks keep the case hidden until the debrief. */
@@ -27,25 +27,8 @@ export interface Attempt {
   key: number;
 }
 
-type Course = { status: 'none' } | { status: 'loading'; code: string } | { status: 'ready'; code: string; course: CourseCases } | { status: 'error'; message: string };
-
-async function loadCourse(backend: SyncBackend, code: string): Promise<Course> {
-  try {
-    const raw = await backend.getCourseCases(code);
-    if (raw == null) return { status: 'error', message: "That code isn't right. Check it with your instructor." };
-    const course = parseCourseCases(raw);
-    for (const r of course.rejected) console.warn(`Case ${r.key} was left out:`, r.errors);
-    return { status: 'ready', code, course };
-  } catch (e) {
-    return { status: 'error', message: `Could not load the cases: ${(e as Error).message}` };
-  }
-}
-
 export function SoloPage({ backend }: { backend: SyncBackend }) {
-  const [course, setCourse] = useState<Course>(() => {
-    const code = localStorage.getItem(CODE_KEY);
-    return code ? { status: 'loading', code } : { status: 'none' };
-  });
+  const [course, setCourse] = useState<Course>(initialCourse);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [result, setResult] = useState<{ attempt: Attempt; events: RunEvent[] } | null>(null);
 
@@ -55,8 +38,7 @@ export function SoloPage({ backend }: { backend: SyncBackend }) {
     let alive = true;
     void loadCourse(backend, course.code).then((c) => {
       if (!alive) return;
-      if (c.status === 'ready') localStorage.setItem(CODE_KEY, c.code);
-      else localStorage.removeItem(CODE_KEY);
+      rememberCourse(c);
       setCourse(c);
     });
     return () => {
@@ -101,7 +83,7 @@ export function SoloPage({ backend }: { backend: SyncBackend }) {
         course={course.course}
         onStart={start}
         onChangeCode={() => {
-          localStorage.removeItem(CODE_KEY);
+          localStorage.removeItem(COURSE_CODE_KEY);
           setCourse({ status: 'none' });
         }}
       />
