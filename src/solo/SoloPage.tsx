@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CATEGORIES, type CategoryId } from '../cases/catalog';
-import { caseUsesDirectives } from '../cases/debrief';
 import { normalizeAccessCode, type CourseCases } from '../cases/course';
 import { COURSE_CODE_KEY, initialCourse, loadCourse, rememberCourse, type Course } from '../cases/loadCourse';
 import type { CaseFile, RunEvent } from '../cases/types';
@@ -199,7 +198,6 @@ function Picker({ code, course, onStart, onChangeCode }: { code: string; course:
                   <li key={c.id}>
                     <button onClick={() => go(c, 'number')}>
                       <b>{c.id}</b> <span>{c.title}</span> <em>{CATEGORIES[c.category]}</em>
-                      {caseUsesDirectives(c) && <small className="sp-meds" title="Medication and airway-device steps aren't scored in solo practice yet">Meds not scored yet</small>}
                     </button>
                   </li>
                 ))}

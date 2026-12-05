@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ACTIONS, ASSESSMENTS, CATEGORIES, QUESTIONS, type ActionId, type AssessmentId, type QuestionId } from '../cases/catalog';
+import { CPAP_TITRATION, DIRECTIVES, ITEMS, type ItemId } from '../cases/directives';
 import { fmtSec, RunView } from '../cases/runView';
-import type { CaseFile, MeasuredVital, RunEvent } from '../cases/types';
+import type { CaseFile, DirectiveAttempt, MeasuredVital, RunEvent } from '../cases/types';
 import { useDevice } from '../device/useDevice';
 import { rhythmAdvisory } from '../engine/analysis';
 import { visibilityFor, type ProcedureId } from '../shared/procedures';
@@ -10,6 +11,8 @@ import type { RhythmId, Scenario, SkinId, Vitals } from '../shared/types';
 import { FitToScreen } from '../skins/FitToScreen';
 import { LP15Skin, LP_H, LP_W } from '../skins/LP15Skin';
 import { XSeriesSkin, XS_H, XS_TOP, XS_W } from '../skins/XSeriesSkin';
+import { DirectiveCheck } from './DirectiveCheck';
+import { attemptSummary, SOLO_DIRECTIVES } from './directiveForm';
 import { dueHint, SENSOR_ACTIONS, SoloEngine, type Message, type Transition } from './engine';
 import type { Attempt } from './SoloPage';
 import { SOLO_CODE, SoloRoom } from './soloRoom';
@@ -61,6 +64,10 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
   const [cpr, setCpr] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  /** The item whose Directive check is open. */
+  const [dirItem, setDirItem] = useState<ItemId | null>(null);
+  /** CPAP pressure while CPAP is on. */
+  const [cpapAt, setCpapAt] = useState<number | null>(null);
   const [, setVersion] = useState(0);
 
   const tNow = useCallback(() => (startRef.current == null ? 0 : Math.max(0, Math.round((Date.now() - startRef.current) / 1000))), []);
@@ -168,6 +175,27 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
     if (id === 'breathing') measure(['rr']);
   };
 
+  const submitDirective = (check: DirectiveAttempt) => {
+    const t = tNow();
+    // the summary first, so the patient's response shows after it
+    say({ t, kind: 'note', title: 'Directive check', text: attemptSummary(check) });
+    record({ t, kind: 'directive', check });
+    if (check.item === 'cpap' && check.give) setCpapAt(check.rights?.dose?.value ?? CPAP_TITRATION.start);
+    setDirItem(null);
+  };
+
+  const setCpap = (value: number | null) => {
+    const t = tNow();
+    if (value == null) {
+      record({ t, kind: 'do', id: 'cpap_off' });
+      say({ t, kind: 'note', title: 'Done', text: ACTIONS.cpap_off });
+    } else {
+      record({ t, kind: 'do', id: 'cpap_pressure', value });
+      say({ t, kind: 'note', title: 'CPAP', text: `Pressure set to ${value} cmH2O.` });
+    }
+    setCpapAt(value);
+  };
+
   const end = () => {
     record({ t: tNow(), kind: 'end' });
     onEnd([...engine.events]);
@@ -235,60 +263,94 @@ export function SoloRun({ attempt, onEnd, onQuit }: { attempt: Attempt; onEnd: (
                   ))}
                 </div>
               </div>
-              <details open>
-                <summary>Assess</summary>
-                <div className="sr-grid">
-                  {EXAM.map((id) => (
-                    <button key={id} onClick={() => assess(id)}>
-                      {ASSESSMENTS[id]}
-                    </button>
-                  ))}
-                </div>
-              </details>
-              <details>
-                <summary>Ask</summary>
-                <div className="sr-grid">
-                  {HISTORY.map((id) => (
-                    <button key={id} onClick={() => record({ t: tNow(), kind: 'ask', id })}>
-                      {QUESTIONS[id]}
-                    </button>
-                  ))}
-                </div>
-              </details>
-              <details open>
-                <summary>Monitor and CPR</summary>
-                <div className="sr-grid">
-                  {SENSORS.map((id) => {
-                    const on = attached.has(SENSOR_ACTIONS[id]!);
-                    return (
-                      <button key={id} className={on ? 'on' : ''} disabled={on} onClick={() => doAction(id)}>
-                        {on ? `✓ ${ACTIONS[id]}` : ACTION_LABEL[id] ?? ACTIONS[id]}
-                      </button>
-                    );
-                  })}
-                  <button className={cpr ? 'on' : ''} onClick={toggleCpr}>
-                    {cpr ? 'Stop CPR' : 'Start CPR'}
-                  </button>
-                  <button onClick={() => doAction('switch_compressor')}>{ACTIONS.switch_compressor}</button>
-                </div>
-                <p className="sr-note">Analyze and Shock are on the monitor. Turn it on first.</p>
-              </details>
-              {GROUPS.map((g) => (
-                <details key={g.title}>
-                  <summary>{g.title}</summary>
+              {dirItem ? (
+                <DirectiveCheck key={dirItem} item={dirItem} patient={engine.c.patient} onSubmit={submitDirective} onCancel={() => setDirItem(null)} />
+              ) : (
+                <>
+                <details open>
+                  <summary>Assess</summary>
                   <div className="sr-grid">
-                    {g.actions.map((id) => (
-                      <button key={id} onClick={() => doAction(id)}>
-                        {ACTION_LABEL[id] ?? ACTIONS[id]}
+                    {EXAM.map((id) => (
+                      <button key={id} onClick={() => assess(id)}>
+                        {ASSESSMENTS[id]}
                       </button>
                     ))}
                   </div>
                 </details>
-              ))}
-              <details>
-                <summary>Medications</summary>
-                <p className="sr-note">Medication Directive checks come in the next update.</p>
-              </details>
+                <details>
+                  <summary>Ask</summary>
+                  <div className="sr-grid">
+                    {HISTORY.map((id) => (
+                      <button key={id} onClick={() => record({ t: tNow(), kind: 'ask', id })}>
+                        {QUESTIONS[id]}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+                <details open>
+                  <summary>Monitor and CPR</summary>
+                  <div className="sr-grid">
+                    {SENSORS.map((id) => {
+                      const on = attached.has(SENSOR_ACTIONS[id]!);
+                      return (
+                        <button key={id} className={on ? 'on' : ''} disabled={on} onClick={() => doAction(id)}>
+                          {on ? `✓ ${ACTIONS[id]}` : ACTION_LABEL[id] ?? ACTIONS[id]}
+                        </button>
+                      );
+                    })}
+                    <button className={cpr ? 'on' : ''} onClick={toggleCpr}>
+                      {cpr ? 'Stop CPR' : 'Start CPR'}
+                    </button>
+                    <button onClick={() => doAction('switch_compressor')}>{ACTIONS.switch_compressor}</button>
+                  </div>
+                  <p className="sr-note">Analyze and Shock are on the monitor. Turn it on first.</p>
+                </details>
+                {GROUPS.map((g) => (
+                  <details key={g.title}>
+                    <summary>{g.title}</summary>
+                    <div className="sr-grid">
+                      {g.actions.map((id) => (
+                        <button key={id} onClick={() => doAction(id)}>
+                          {ACTION_LABEL[id] ?? ACTIONS[id]}
+                        </button>
+                      ))}
+                    </div>
+                  </details>
+                ))}
+                <details open={cpapAt != null}>
+                  <summary>Medications and directives</summary>
+                  <p className="sr-note">Each one opens a Directive check. You can check and then withhold.</p>
+                  {SOLO_DIRECTIVES.map((d) => (
+                    <div key={d.directive} className="sr-dir">
+                      <h4>{DIRECTIVES[d.directive].label}</h4>
+                      <div className="sr-grid">
+                        {d.items.map((id) => (
+                          <button key={id} onClick={() => setDirItem(id)}>
+                            {ITEMS[id].label}…
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {cpapAt != null && (
+                    <div className="sr-cpap">
+                      <span>
+                        CPAP on at <b>{cpapAt} cmH2O</b>
+                      </span>
+                      <button className="small" disabled={cpapAt - CPAP_TITRATION.step < CPAP_TITRATION.start} onClick={() => setCpap(cpapAt - CPAP_TITRATION.step)}>
+                        −{CPAP_TITRATION.step}
+                      </button>
+                      <button className="small" onClick={() => setCpap(cpapAt + CPAP_TITRATION.step)}>
+                        +{CPAP_TITRATION.step}
+                      </button>
+                      <button className="small" onClick={() => setCpap(null)}>
+                        Remove CPAP
+                      </button>
+                    </div>
+                  )}
+                </details>
+                </>
+              )}
             </>
           )}
         </aside>
