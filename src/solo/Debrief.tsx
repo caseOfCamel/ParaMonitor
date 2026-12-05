@@ -1,10 +1,16 @@
+import { useMemo, useState } from 'react';
 import { CATEGORIES, DOMAINS } from '../cases/catalog';
 import { buildDebrief } from '../cases/debrief';
 import { fmtSec } from '../cases/runView';
 import type { RunEvent, TargetResult } from '../cases/types';
 import { navigate } from '../nav';
+import { APP_VERSION } from '../shared/appVersion';
+import { buildCsv, buildReport, reportFileName, saveFile, stamp, type ReportInput } from './report';
 import type { Attempt } from './SoloPage';
 import { timelineRows } from './timeline';
+
+/** The name a student types for their reports, kept on this device only. */
+const NAME_KEY = 'paramonitor:solo:name';
 
 function TargetRow({ r }: { r: TargetResult }) {
   return (
@@ -21,7 +27,27 @@ function TargetRow({ r }: { r: TargetResult }) {
 
 export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt; events: RunEvent[]; onRetry: () => void; onPick: () => void }) {
   const { file, variation, hints } = attempt;
-  const d = buildDebrief(file, events, variation);
+  const d = useMemo(() => buildDebrief(file, events, variation), [file, events, variation]);
+  const [date] = useState(() => new Date());
+  const [student, setStudent] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const input = (): ReportInput => ({ file, variation, hints, events, debrief: d, student, date, appVersion: APP_VERSION });
+
+  const pdf = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { renderPdf } = await import('./reportPdf');
+      saveFile(`${reportFileName(input())}.pdf`, await renderPdf(buildReport(input())), 'application/pdf');
+    } catch {
+      setError("The PDF couldn't be made. Try again, or download the CSV.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  // the byte-order mark lets Excel read the file as UTF-8
+  const csv = () => saveFile(`${reportFileName(input())}.csv`, `\uFEFF${buildCsv(input())}`, 'text/csv;charset=utf-8');
   const missed = d.targets.filter((t) => t.status === 'missed');
   const hit = d.targets.filter((t) => t.status === 'hit');
   const v = variation ? file.variations?.find((x) => x.id === variation) : null;
@@ -34,7 +60,7 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
           {file.id} · {file.title}
         </h2>
         <p className="db-meta">
-          {new Date().toLocaleString()} {v && <> · Variation: {v.label}</>} {hints && <span className="sr-badge">Hints on</span>}
+          {stamp(date)} {v && <> · Variation: {v.label}</>} {hints && <span className="sr-badge">Hints on</span>}
         </p>
 
         {d.critical.length > 0 && (
@@ -115,6 +141,29 @@ export function Debrief({ attempt, events, onRetry, onPick }: { attempt: Attempt
             </ol>
           </section>
         )}
+
+        <section className="db-report">
+          <h3>Save this debrief</h3>
+          <p className="db-none">Made on this device; nothing is uploaded. The case details stay out of the files.</p>
+          <div className="db-report-row">
+            <label>
+              Your name (optional)
+              <input
+                value={student}
+                maxLength={80}
+                onChange={(e) => {
+                  setStudent(e.target.value);
+                  localStorage.setItem(NAME_KEY, e.target.value);
+                }}
+              />
+            </label>
+            <button onClick={pdf} disabled={busy}>
+              {busy ? 'Making PDF…' : 'Download PDF'}
+            </button>
+            <button onClick={csv}>Download CSV</button>
+          </div>
+          {error && <p className="db-error">{error}</p>}
+        </section>
 
         <div className="db-actions">
           <button className="primary" onClick={onRetry}>
